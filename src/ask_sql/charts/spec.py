@@ -31,6 +31,8 @@ class ChartSpec(BaseModel):
     y: str | None = Field(None, description="Numeric column. Omit only for a histogram.")
     series: str | None = Field(None, description="Column that splits lines, points or rows.")
     title: str = Field(min_length=1, max_length=120)
+    x_label: str | None = Field(None, max_length=60, description="Readable name for x.")
+    y_label: str | None = Field(None, max_length=60, description="Readable name for y, with unit.")
 
 
 def check_spec(spec: ChartSpec, frame: pd.DataFrame) -> list[str]:

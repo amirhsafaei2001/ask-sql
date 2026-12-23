@@ -14,3 +14,4 @@ dist/
 build/
 *.log
 reports/*.html
+.mcp.json

@@ -72,7 +72,13 @@ class _Authorizer:
             if columns is None and arg2 == "" and ascii_lower(arg1) in self.ctes:
                 return sqlite3.SQLITE_OK
             what = f"{arg1}.{arg2}" if arg2 else str(arg1)
-            return self._deny(Reason.FORBIDDEN_DATA, f"Access to {what} is not allowed.")
+            message = f"Access to {what} is not allowed."
+            if (arg1, arg2) in self.policy.personal:
+                message += (
+                    " It may hold personal data, so it cannot be used at all here, not even in "
+                    "aggregates or filters. Leave this column out."
+                )
+            return self._deny(Reason.FORBIDDEN_DATA, message)
         if action == sqlite3.SQLITE_FUNCTION:
             if arg2 and arg2.lower() in ALLOWED_FUNCTIONS:
                 return sqlite3.SQLITE_OK

@@ -65,7 +65,7 @@ def analyze(frame: pd.DataFrame, *, truncated: bool = False) -> Analysis:
         else:
             found += _correlations(frame, numbers)
             if len(categories) == 1 and frame[categories[0]].is_unique:
-                found += [i for n in numbers for i in _ranking(frame, categories[0], n)]
+                found += [i for n in numbers[:1] for i in _ranking(frame, categories[0], n)]
             else:
                 found += [i for n in numbers for i in _outliers(frame, n)]
     found.sort(key=lambda insight: -insight.score)
@@ -134,8 +134,8 @@ def _anomalies(times, values, number, name) -> list[Insight]:
     found = []
     for i in np.flatnonzero(np.abs(residual) / spread > ANOMALY_Z):
         change = residual[i] / abs(expected[i]) if expected[i] else math.inf
-        if abs(change) < 0.15:
-            continue
+        if abs(change) < 0.15 or np.mean(values == values[i]) >= 0.5:
+            continue  # small, or simply the usual value next to unusual ones
         monthly = is_monthly(times)
         when = fa_period(times.iloc[i], monthly=monthly)
         word = "افت" if residual[i] < 0 else "جهش"
@@ -329,7 +329,7 @@ def _limitations(frame: pd.DataFrame, truncated: bool) -> tuple[str, ...]:
         notes.append(
             "نتیجه به سقف ردیف رسیده و ناقص است؛ برای جلوگیری از برداشت غلط، الگویابی انجام نشد."
         )
-    if 0 < len(frame) < 8:
+    if 0 < len(frame) < 8 and Kind.TIME in column_kinds(frame).values():
         notes.append("تعداد ردیف‌ها برای تشخیص الگوی آماری کم است.")
     for column in frame.columns:
         missing = frame[column].isna().mean() if len(frame) else 0

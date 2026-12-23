@@ -8,16 +8,14 @@ _DIGITS = str.maketrans("0123456789,.%-", "۰۱۲۳۴۵۶۷۸۹٬٫٪−")
 _UNITS = ((1e9, "میلیارد"), (1e6, "میلیون"))
 
 
-def fa_number(value: float, digits: int = 1) -> str:
-    """1234567.8 -> ۱٫۲ میلیون; small numbers keep `digits` significant decimals."""
+def fa_number(value: float, digits: int | None = None) -> str:
+    """1234567.8 -> ۱٫۲۳ میلیون. By default, numbers below ten keep two decimals."""
     if value is None or not math.isfinite(value):
         return "—"
     for size, unit in _UNITS:
         if abs(value) >= size:
-            return f"{_plain(value / size, digits)} {unit}"
-    if value and abs(value) < 1:
-        digits = max(digits, 2)
-    return _plain(value, digits)
+            return f"{fa_number(value / size, digits)} {unit}"
+    return _plain(value, digits if digits is not None else 2 if abs(value) < 10 else 1)
 
 
 def _plain(value: float, digits: int) -> str:

@@ -16,6 +16,10 @@ class Settings(BaseSettings):
 
     environment: Literal["development", "production"] = "development"
     data_dir: Path | None = None
+    # Off: a cloud model sees the schema, statistics and aggregated results, not single rows.
+    share_rows_with_cloud: bool = False
+    # For tests and demos only: records full tool calls, including SQL, as JSON lines.
+    mcp_trace_file: Path | None = None
 
     @model_validator(mode="after")
     def _resolve_data_dir(self) -> Self:

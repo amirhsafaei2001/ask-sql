@@ -192,6 +192,18 @@ def test_pure_noise_rarely_produces_insights(shape):
     assert alarms <= 8  # 4%
 
 
+def test_usual_value_beside_unusual_ones_is_not_an_anomaly():
+    """Reported by Claude: zero unpaid claims in October looked like a 100% drop."""
+    unpaid = [0] * 22 + [310, 465]
+    found = analyze(pd.DataFrame({"m": MONTHS, "unpaid": unpaid})).insights
+    assert not [i for i in found if i.kind == "anomaly" and i.facts["value"] == 0]
+
+
+def test_only_the_first_measure_is_ranked():
+    frame = pd.DataFrame({"g": list("abcd"), "n": [9, 5, 3, 1], "ratio": [1, 2, 3, 4]})
+    assert [i.facts["column"] for i in analyze(frame).insights if i.kind == "ranking"] == ["n"]
+
+
 def test_truncated_result_gives_no_patterns_and_says_so():
     analysis = analyze(pd.DataFrame({"a": range(50), "b": range(50)}), truncated=True)
     assert analysis.insights == () and "ناقص" in analysis.limitations[0]
@@ -239,7 +251,8 @@ def test_frame_types():
 
 def test_persian_numbers():
     assert fa_number(3_403_591_000) == "۳٫۴ میلیارد"
-    assert fa_number(1284) == "۱٬۲۸۴" and fa_number(-0.123) == "\u200e−۰٫۱۲"
+    assert fa_number(1284) == "۱٬۲۸۴" and fa_number(1_013_250_000) == "۱٫۰۱ میلیارد"
+    assert fa_number(6.97) == "۶٫۹۷" and fa_number(-0.123) == "\u200e−۰٫۱۲"
     assert fa_percent(0.774) == "۷۷٪" and fa_number(float("nan")) == "—"
 
 
@@ -308,3 +321,12 @@ def test_unusual_series_is_emphasised(results):
     figure = render(PRESETS[0].chart, frame, insights=analyze(frame).insights)
     coloured = [t.name for t in figure.data if t.line.color == LIGHT.series[0]]
     assert coloured == [CLINIC_3]
+
+
+def test_range_bars_keep_their_order_and_labels_are_readable():
+    frame = pd.DataFrame({"days": ["8-14", "31+", "0-2", "15-30", "3-7"], "pct": [12, 9, 5, 20, 8]})
+    chart = ChartSpec(type="bar", x="days", y="pct", title="t", y_label="نرخ غیبت (٪)")
+    figure = render(chart, frame)
+    shown = [label.strip() for label in figure.layout.yaxis.ticktext]
+    assert shown[::-1] == ["0-2", "3-7", "8-14", "15-30", "31+"]
+    assert figure.layout.xaxis.title.text == "نرخ غیبت (٪)"

@@ -18,6 +18,7 @@ from ask_sql.text import fa_number, fa_period, rtl
 from .spec import ChartSpec, ChartType, check_spec
 
 RTL = re.compile(r"[\u0590-\u08ff]")
+LEADING_NUMBER = re.compile(r"\s*(\d+(?:\.\d+)?)")
 MAX_LABEL = 32
 FONT = "Vazirmatn, Tahoma, 'Segoe UI', system-ui, sans-serif"
 
@@ -102,7 +103,7 @@ def _names(values: pd.Series) -> list[str]:
     return [_safe(v) for v in values]
 
 
-def _number(value: float, digits: int = 1) -> str:
+def _number(value: float, digits: int | None = None) -> str:
     return rtl(fa_number(value, digits))
 
 
@@ -175,7 +176,7 @@ def _position_axis(values: pd.Series, title: str, theme: Theme, most: int = 8) -
 
 def _hover(spec: ChartSpec, group: str | None = None) -> str:
     lines = [f"<b>{_safe(group)}</b>"] if group is not None else []
-    lines += ["%{customdata[0]}", f"{_safe(spec.y)}: %{{customdata[1]}}"]
+    lines += ["%{customdata[0]}", f"{_safe(spec.y_label or spec.y)}: %{{customdata[1]}}"]
     return "<br>".join(lines) + "<extra></extra>"
 
 
@@ -236,13 +237,13 @@ def _line(figure, spec, data, theme, insights) -> None:
             **{"xanchor": "right", "yanchor": "bottom", "font": {"color": theme.muted}},
         )
     axis = _value_axis(data[spec.y], "", theme, zero=True)
-    _measure_name(figure, spec.y)
+    _measure_name(figure, spec.y_label or spec.y)
     figure.update_layout(
         height=420,
         margin=_margins(axis["ticktext"]),
         hovermode="closest",
         legend={"orientation": "h", "y": 1.02, "yanchor": "bottom", "x": 1, "xanchor": "right"},
-        xaxis=_position_axis(data[spec.x], spec.x, theme),
+        xaxis=_position_axis(data[spec.x], spec.x_label or spec.x, theme),
         yaxis=axis,
     )
 
@@ -250,13 +251,20 @@ def _line(figure, spec, data, theme, insights) -> None:
 def _bar(figure, spec, data, theme) -> None:
     ordered = types.is_datetime64_any_dtype(data[spec.x]) or types.is_numeric_dtype(data[spec.x])
     # Largest on top; bars with a natural order keep it.
-    data = data.sort_values(spec.x, ascending=False) if ordered else data.sort_values(spec.y)
+    if ordered:
+        data = data.sort_values(spec.x, ascending=False)
+    elif data[spec.x].map(lambda v: LEADING_NUMBER.match(str(v)) is not None).all():
+        # Ranges such as "0-2", "3-7", "31+"
+        start = data[spec.x].map(lambda v: float(LEADING_NUMBER.match(str(v))[1]))
+        data = data.loc[start.sort_values(ascending=False, kind="stable").index]
+    else:
+        data = data.sort_values(spec.y)
     names = _names(data[spec.x])
     labels = _short(names)
     mirrored = any(RTL.search(n) for n in names) and data[spec.y].min() >= 0
     values = data[spec.y]
     positions = list(range(len(names)))  # names may repeat after formatting
-    axis = _value_axis(values, spec.y, theme, zero=True)
+    axis = _value_axis(values, spec.y_label or spec.y, theme, zero=True)
     span = axis["range"][1] - axis["range"][0]
     figure.add_bar(
         x=values,
@@ -303,17 +311,17 @@ def _scatter(figure, spec, data, theme) -> None:
                 "line": {"color": theme.surface, "width": 1 if len(data) > 200 else 2},
             },
             customdata=_custom(piece, spec),
-            hovertemplate=f"{_safe(spec.x)}: " + _hover(spec, name),
+            hovertemplate=f"{_safe(spec.x_label or spec.x)}: " + _hover(spec, name),
             showlegend=len(groups) > 1,
         )
     axis = _value_axis(data[spec.y], "", theme, zero=False)
-    _measure_name(figure, spec.y)
+    _measure_name(figure, spec.y_label or spec.y)
     figure.update_layout(
         height=420,
         margin=_margins(axis["ticktext"]),
         legend={"orientation": "h", "y": 1.02, "yanchor": "bottom", "x": 1, "xanchor": "right"},
         hovermode="closest",
-        xaxis=_value_axis(data[spec.x], spec.x, theme, zero=False),
+        xaxis=_value_axis(data[spec.x], spec.x_label or spec.x, theme, zero=False),
         yaxis=axis,
     )
 
@@ -331,7 +339,7 @@ def _histogram(figure, spec, data, theme) -> None:
         customdata=list(zip(ranges, [_number(c) for c in counts], strict=True)),
         hovertemplate="%{customdata[0]}<br>تعداد: %{customdata[1]}<extra></extra>",
     )
-    axis = _value_axis(data[spec.x], spec.x, theme, zero=False)
+    axis = _value_axis(data[spec.x], spec.x_label or spec.x, theme, zero=False)
     axis |= {"range": [edges[0], edges[-1]], "showgrid": False}
     heights = _value_axis(pd.Series(counts), "", theme, zero=True)
     _measure_name(figure, "تعداد ردیف")
@@ -351,7 +359,10 @@ def _heatmap(figure, spec, data, theme) -> None:
     columns, rows = _names(pd.Series(table.columns)), _names(pd.Series(table.index))
     ticks = _ticks(float(data[spec.y].min()), float(data[spec.y].max()), count=4)
     hover = [
-        [f"{r}<br>{c}<br>{_safe(spec.y)}: {_number(v)}" for c, v in zip(columns, line, strict=True)]
+        [
+            f"{r}<br>{c}<br>{_safe(spec.y_label or spec.y)}: {_number(v)}"
+            for c, v in zip(columns, line, strict=True)
+        ]
         for r, line in zip(rows, table.to_numpy(float), strict=True)
     ]
     shown = range(0, len(columns), max(1, math.ceil(len(columns) / 7)))
@@ -368,12 +379,12 @@ def _heatmap(figure, spec, data, theme) -> None:
     )
     labels = _short(rows)
     margins = _margins([_number(t) for t in ticks], labels)
-    _measure_name(figure, spec.y)
+    _measure_name(figure, spec.y_label or spec.y)
     figure.update_layout(
         height=170 + 38 * len(rows),
         margin=margins | {"l": margins["l"] + 24},
         xaxis={
-            "title": {"text": _safe(spec.x)},
+            "title": {"text": _safe(spec.x_label or spec.x)},
             **{"tickvals": list(shown), "ticktext": [columns[i] for i in shown]},
             "tickangle": 0,
             "showgrid": False,

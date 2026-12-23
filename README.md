@@ -1,6 +1,6 @@
 # Ask SQL
 
-دستیار هوشمند و عمومی تحلیل داده برای دیتابیس‌های SQL. در حال توسعه؛ فعلاً دیتابیس نمونه، شناخت Schema، دروازهٔ امنیت، موتور Insight و نمودارها آماده است.
+دستیار هوشمند و عمومی تحلیل داده برای دیتابیس‌های SQL. در حال توسعه؛ فعلاً دیتابیس نمونه، شناخت Schema، دروازهٔ امنیت، موتور Insight، نمودارها و سرور MCP آماده است.
 
 ## راه‌اندازی (Windows PowerShell)
 
@@ -13,5 +13,22 @@ python -m pytest
 ```
 
 دیتابیس در `~/.ask_sql/clinics.db` ساخته می‌شود؛ مسیر با `ASK_SQL_DATA_DIR` قابل تغییر است. همهٔ داده‌ها ساختگی‌اند.
+
+## اتصال Claude از طریق MCP
+
+این تنظیم را در فایل `.mcp.json` پوشهٔ پروژه بگذارید و مسیر Python محیط مجازی خودتان را بنویسید. این فایل در Git ثبت نمی‌شود.
+
+```json
+{
+  "mcpServers": {
+    "ask-sql": {
+      "command": "C:/Users/<you>/.venvs/ask-sql/Scripts/python.exe",
+      "args": ["-m", "ask_sql.mcp_server.server"]
+    }
+  }
+}
+```
+
+سپس یک Session تازه باز کنید. همهٔ فایل‌های SQLite داخل `ASK_SQL_DATA_DIR` با نامشان در دسترس‌اند. ستون‌های حساس همیشه بسته‌اند و ردیف‌های تکی فقط با `ASK_SQL_SHARE_ROWS_WITH_CLOUD=true` نمایش داده می‌شوند.
 
 معماری و نقشه راه: [docs/architecture.md](docs/architecture.md)
