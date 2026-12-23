@@ -31,3 +31,5 @@ ignore = ["S311"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"]
+# Identifiers cannot be bound as parameters; the inspector quotes every one of them.
+"src/ask_sql/db/sqlite.py" = ["S608"]

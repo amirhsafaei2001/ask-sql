@@ -28,10 +28,8 @@ def content_hash(path):
 
 
 @pytest.fixture(scope="module")
-def db_path(tmp_path_factory):
-    path = tmp_path_factory.mktemp("sample") / "clinics.db"
-    generate.build(path)
-    return path
+def db_path(clinic_db):
+    return clinic_db
 
 
 @pytest.fixture(scope="module")
