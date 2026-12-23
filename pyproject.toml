@@ -8,10 +8,15 @@ version = "0.1.0"
 description = "Universal AI-powered SQL data analyst"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["pydantic-settings>=2.6,<3", "sqlglot>=26"]
+dependencies = [
+    "pandas>=2.2",
+    "plotly>=6",
+    "pydantic-settings>=2.6,<3",
+    "sqlglot>=26",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "ruff>=0.8"]
+dev = ["pytest>=8,<10", "pytest-xdist>=3.6", "ruff>=0.8"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ask_sql"]
