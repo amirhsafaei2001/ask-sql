@@ -140,7 +140,9 @@ class ChatEngine:
         return True
 
     def _ask_model(self, question: str) -> ChatAnswer:
-        system = prompts.planner_prompt(self.workspace.schema, cloud=self.provider.is_cloud)
+        system = prompts.planner_prompt(
+            self.workspace.schema, cloud=self.provider.is_cloud, names=self._show_all_rows
+        )
         messages = []
         for asked, plan in self._history[-HISTORY:]:
             messages += [

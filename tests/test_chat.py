@@ -2,7 +2,9 @@
 
 import io
 import json
+import sqlite3
 import threading
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -278,6 +280,18 @@ def test_cloud_model_gets_no_single_rows(cloud):
     assert "تهران" in model.calls[1][1][0].text
 
 
+def test_row_names_reach_a_cloud_model_only_with_permission(cloud, local):
+    def first_prompt(workspace, **options):
+        model = ScriptedModel(plan(message="ok"), is_cloud=options.pop("is_cloud"))
+        ChatEngine(workspace, model, **options).ask("سلام")
+        return model.calls[0][0]
+
+    name = "درمانگاه سپید"
+    assert name not in first_prompt(cloud, is_cloud=True)
+    assert name in first_prompt(cloud, is_cloud=True, share_rows=True)
+    assert name in first_prompt(local, is_cloud=False)
+
+
 def test_cloud_model_cannot_reach_personal_columns(cloud, local):
     sql = "SELECT phone, count(*) FROM patients GROUP BY phone"
     answer, _ = ask(cloud, "تلفن‌ها؟", plan(sql), plan(sql), is_cloud=True)
@@ -510,6 +524,22 @@ def test_bad_uploads_leave_nothing_behind(manager, content, why):
     with pytest.raises(UploadError, match=why):
         session.add_database("x.db", io.BytesIO(content))
     assert list(session._folder.iterdir()) == []
+
+
+def test_wal_database_can_be_uploaded_and_queried(manager, tmp_path):
+    source = tmp_path / "wal.db"
+    with closing(sqlite3.connect(source)) as conn:
+        assert conn.execute("PRAGMA journal_mode = WAL").fetchone() == ("wal",)
+        conn.executescript("CREATE TABLE t (id INTEGER PRIMARY KEY); INSERT INTO t VALUES (7);")
+    session = manager.create()
+    name = session.add_database("wal.db", io.BytesIO(source.read_bytes()))
+    path = session.databases()[name]
+    before = path.read_bytes()
+    assert session.workspace(name, allow_sensitive=False).query("SELECT id FROM t").result.rows == (
+        (7,),
+    )
+    assert path.read_bytes() == before
+    assert [f.name for f in path.parent.iterdir()] == ["wal.db"]
 
 
 def test_expired_sessions_are_deleted(manager, library_db):

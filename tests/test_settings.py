@@ -39,3 +39,9 @@ def test_invalid_value_is_not_echoed(monkeypatch):
     with pytest.raises(ValidationError) as error:
         load_settings()
     assert "s3cret-value" not in str(error.value)
+
+
+def test_empty_api_key_from_compose_means_no_key(monkeypatch, tmp_path):
+    """compose.yaml passes an empty string when the key is not set."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    assert not load_settings().anthropic_api_key

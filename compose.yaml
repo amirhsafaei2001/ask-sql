@@ -1,0 +1,32 @@
+services:
+  app:
+    build: .
+    ports:
+      # Local only. Put a reverse proxy with HTTPS and login in front before opening it up.
+      - "127.0.0.1:8501:8501"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ASK_SQL_CLAUDE_MODEL: ${ASK_SQL_CLAUDE_MODEL:-claude-sonnet-5-6}
+      ASK_SQL_SHARE_ROWS_WITH_CLOUD: ${ASK_SQL_SHARE_ROWS_WITH_CLOUD:-false}
+      # Ollama running on the host machine
+      ASK_SQL_OLLAMA_URL: ${ASK_SQL_OLLAMA_URL:-http://host.docker.internal:11434}
+      ASK_SQL_OLLAMA_MODEL: ${ASK_SQL_OLLAMA_MODEL:-llama3.1:8b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - data:/data
+    # The query limits bound time and rows; the container bounds memory and processors.
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 200
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/app
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  data:

@@ -72,7 +72,7 @@ def create_server(settings: Settings) -> MCPServer:
         Columns marked sensitive cannot be used in queries, not even in aggregates.
         """
         schema = catalog.open(database).schema
-        return {"schema": describe(schema), "warnings": list(schema.warnings)}
+        return {"schema": describe(schema, names=share_rows), "warnings": list(schema.warnings)}
 
     @tool()
     def profile_table(database: str, table: str) -> dict:

@@ -84,7 +84,10 @@ def header(settings: Settings, session: UserSession) -> tuple[str | None, str, b
                     add_upload(session, uploaded)
                 names = list(session.databases())
                 database = st.radio("دیتابیس فعال", names, key="database") if names else None
-                st.caption("فایل شما فقط در همین نشست دیده می‌شود و پس از پایان آن پاک می‌شود.")
+                st.caption(
+                    "فایل شما فقط در نشست خودتان دیده می‌شود و پس از "
+                    f"{fa_number(settings.session_hours)} ساعت استفاده‌نکردن قابل پاک‌شدن است."
+                )
             with st.popover("مدل"):
                 options = list(available_providers(settings))
                 provider = st.radio(
@@ -96,14 +99,18 @@ def header(settings: Settings, session: UserSession) -> tuple[str | None, str, b
                 share = False
                 if provider == "claude":
                     st.caption(
-                        "Claude ساختار جدول‌ها و نتایج تجمیعی را می‌بیند. ستون‌های حساس همیشه بسته‌اند."
+                        "Claude ساختار جدول‌ها، بازهٔ عددها و تاریخ‌ها، مقدار ستون‌های دسته‌ای و نتایج "
+                        "تجمیعی را می‌بیند. ستون‌هایی که حساس تشخیص داده شوند بسته‌اند."
                     )
                     share = st.toggle(
                         "ردیف‌های تکی هم برای Claude فرستاده شود",
                         value=settings.share_rows_with_cloud,
                     )
                 else:
-                    st.caption("داده از این رایانه خارج نمی‌شود. پاسخ ممکن است چند دقیقه طول بکشد.")
+                    st.caption(
+                        "داده فقط به سرور Ollama همین برنامه فرستاده می‌شود. "
+                        "پاسخ ممکن است چند دقیقه طول بکشد."
+                    )
                 if "claude" not in options:
                     st.caption("برای فعال‌کردن Claude، کلید API آن را در تنظیمات بگذارید.")
                 if st.button("سنجش توانایی نمودار"):

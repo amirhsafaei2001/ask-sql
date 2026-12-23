@@ -70,9 +70,11 @@ def language_of(text: str) -> str:
     return "Persian" if PERSIAN.search(text) else "English"
 
 
-def planner_prompt(schema: Schema, *, cloud: bool) -> str:
+def planner_prompt(schema: Schema, *, cloud: bool, names: bool) -> str:
     return PLANNER.format(
-        dialect=schema.dialect, schema=describe(schema), cloud_rule=CLOUD_RULE if cloud else ""
+        dialect=schema.dialect,
+        schema=describe(schema, names=names),
+        cloud_rule=CLOUD_RULE if cloud else "",
     )
 
 

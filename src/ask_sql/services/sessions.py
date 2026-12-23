@@ -64,6 +64,7 @@ class UserSession:
                             f"حجم فایل بیشتر از {self._settings.max_upload_mb} مگابایت است."
                         )
                     file.write(chunk)
+            _leave_wal_mode(partial)
             schema = inspect_database(SQLiteInspector(partial))
             if not schema.tables:
                 raise UploadError("این دیتابیس جدولی ندارد.")
@@ -96,6 +97,19 @@ class UserSession:
 
     def close(self) -> None:
         shutil.rmtree(self._folder, ignore_errors=True)
+
+
+def _leave_wal_mode(path: Path) -> None:
+    """Mark our own copy as a plain database file.
+
+    In WAL mode even read-only use leaves -wal and -shm files next to the database. Bytes 18
+    and 19 of the header hold the mode: 2 is WAL, 1 is the classic journal.
+    """
+    with path.open("r+b") as file:
+        header = file.read(20)
+        if header.startswith(b"SQLite format 3\x00") and header[18:20] == b"\x02\x02":
+            file.seek(18)
+            file.write(b"\x01\x01")
 
 
 class SessionManager:

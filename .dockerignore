@@ -1,0 +1,9 @@
+# Only what the image needs; everything else, secrets included, stays out.
+*
+!pyproject.toml
+!constraints.txt
+!README.md
+!src
+!sample_data
+**/__pycache__
+**/*.egg-info

@@ -174,6 +174,14 @@ def test_profile_hides_sensitive_values(server):
     assert sum(n for _, n in gender["common_values"]) == 3000
 
 
+def test_row_names_are_described_only_when_rows_are_shared(server, data_dir):
+    call = ("describe_database", {"database": DB})
+    hidden = talk(server, call)[0]["schema"]
+    shared = Settings(_env_file=None, data_dir=data_dir, share_rows_with_cloud=True)
+    shown = talk(create_server(shared), call)[0]["schema"]
+    assert "درمانگاه سپید" not in hidden and "درمانگاه سپید" in shown
+
+
 def test_refusal_explains_personal_columns(server):
     answer = query(server, "SELECT avg(julianday('now') - julianday(birth_date)) FROM patients")
     assert answer["refused"] == "forbidden_data" and "personal data" in answer["message"]
