@@ -115,7 +115,9 @@ def header(settings: Settings, session: UserSession) -> tuple[str | None, str, b
                         "پاسخ ممکن است چند دقیقه طول بکشد."
                     )
                 if "claude" not in options:
-                    st.caption("برای فعال‌کردن Claude، کلید API آن را در تنظیمات بگذارید.")
+                    st.caption(
+                        "برای Claude، کلید ANTHROPIC_API_KEY را در فایل ‎~/.ask_sql/.env بنویسید."
+                    )
                 if st.button("سنجش توانایی نمودار"):
                     st.info(chart_ability(provider, model_of(provider, settings)))
     return database, provider, share

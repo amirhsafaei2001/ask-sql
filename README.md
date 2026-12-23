@@ -1,110 +1,114 @@
+<div align="center">
+
+<img src="docs/assets/icon.svg" width="72" alt="">
+
 # Ask SQL
 
-دستیار فارسی تحلیل داده برای دیتابیس‌های SQL. سؤال را به زبان خودتان می‌پرسید و پاسخ، نمودار، یافته‌های آماری و SQL اجراشده را می‌بینید. دیتابیس همیشه فقط خوانده می‌شود.
+**Ask your data in plain language. See the answer, the chart and the SQL behind it.**
 
-![صفحهٔ آغاز](reports/images/step-07-opening.jpg)
+[Website](https://amirhsafaei2001.github.io/ask-sql/) · English · [فارسی](README.fa.md)
 
-## امکانات
+</div>
 
-- شناخت خودکار جدول‌ها، روابط و معنای ستون‌ها، حتی بدون کلید خارجی تعریف‌شده
-- پرسش به زبان طبیعی با Claude یا مدل محلی Ollama، یا نوشتن مستقیم SQL
-- کاوش خودکار: برنامه خودش مهم‌ترین نکته‌های داده را پیدا و رتبه‌بندی می‌کند، حتی بدون مدل
-- یافته‌های آماری که با کد محاسبه می‌شوند، نه با مدل: روند، فصل، ناهنجاری، همبستگی
-- نمودارهای سازگار با نوع داده و خوانا برای کوررنگ‌ها
-- سرور MCP برای Claude و سایر کلاینت‌ها
+![Ask SQL answering a question with text, a chart and findings](docs/assets/app.jpg)
 
-## محدودیت‌های نسخهٔ فعلی
+## Install and start
 
-- فقط **SQLite** پشتیبانی می‌شود.
-- سؤال‌های معمولی چت با یک کوئری پاسخ داده می‌شوند. سؤال دربارهٔ عوامل، ناهنجاری‌ها، ارتباط‌ها و نکته‌های مهم، کاوش خودکار با ده‌ها کوئری را شروع می‌کند.
-- صفحهٔ ورود ندارد؛ پیش از استقرار عمومی [راهنمای استقرار](docs/deployment.md) را بخوانید.
-
-## نصب
-
-پیش‌نیاز: Python 3.12 یا جدیدتر.
-
-Windows (PowerShell):
+Windows, in PowerShell:
 
 ```powershell
-py -3.12 -m venv "$HOME\.venvs\ask-sql"
-& "$HOME\.venvs\ask-sql\Scripts\python.exe" -m pip install -c constraints.txt .
-& "$HOME\.venvs\ask-sql\Scripts\python.exe" -m sample_data.generate
-& "$HOME\.venvs\ask-sql\Scripts\python.exe" -m ask_sql.ui
+irm https://amirhsafaei2001.github.io/ask-sql/install.ps1 | iex
 ```
 
-Linux و macOS:
+macOS and Linux, in a terminal:
 
 ```bash
-python3.12 -m venv ~/.venvs/ask-sql
-source ~/.venvs/ask-sql/bin/activate
-python -m pip install -c constraints.txt .
-python -m sample_data.generate
+curl -fsSL https://amirhsafaei2001.github.io/ask-sql/install.sh | sh
+```
+
+That is all. The app opens in your browser with a sample database ready to explore. It brings its own Python and needs no administrator rights. Next time, just type:
+
+```
 ask-sql
 ```
 
-سپس `http://localhost:8501` را باز کنید. دیتابیس نمونه کاملاً ساختگی است. فایل SQLite خودتان را از منوی «دیتابیس» اضافه کنید.
+To remove it: `uv tool uninstall ask-sql`. To update it, run the install line again.
 
-اگر برنامهٔ دیگری هم‌زمان در آن دیتابیس می‌نویسد (حالت WAL)، پیش از آپلود آن را ببندید؛ تغییرهایی که هنوز در فایل `-wal` هستند همراه فایل اصلی آپلود نمی‌شوند.
+## What to try first
 
-## انتخاب مدل
+1. Click the first suggestion. Ask SQL runs dozens of queries by itself and ranks what it finds. No model needed.
+2. Add your own SQLite file from the database menu, the first button in the header.
+3. Type a question, or paste a `SELECT`.
+4. Ask it to delete everything. It will refuse.
 
-| مدل | راه‌اندازی | نتیجهٔ آزمون پذیرش |
+The interface is in Persian. Questions can be asked in other languages too.
+
+## Choose a model
+
+The automatic search, the suggestions and your own SQL work without a model. For free questions, connect one:
+
+| Model | Setup | Acceptance test |
 |---|---|---|
-| Claude Sonnet 5.6 | `ANTHROPIC_API_KEY` در `.env` یا محیط | 19 از 20 پس از داوری (نمرهٔ خودکار 17)، از راه MCP |
-| `llama3.1:8b` | `ollama pull llama3.1:8b` | 5 از 19؛ برای تحلیل قابل‌اعتماد نیست |
+| Claude Sonnet 5.6 | Put `ANTHROPIC_API_KEY=...` in `~/.ask_sql/.env` | 19 of 20 after review, 17 by automatic grading, over MCP |
+| Ollama, `llama3.1:8b` | `ollama pull llama3.1:8b` | 5 of 19: private, but check its SQL |
 
-مدل محلی دیگر را با `ASK_SQL_OLLAMA_MODEL` انتخاب کنید و پیش از اعتماد با `python -m acceptance.run ollama` بسنجید. بدون مدل هم سؤال‌های پیشنهادی و SQL دستی کار می‌کنند.
+With Ollama your data stays on your computer. A cloud model sees table structure, value ranges, category values and summaries. Single rows are sent only if you allow it, and columns recognised as personal are closed.
 
-## تنظیمات
+## Why you can trust it
 
-فایل [.env.example](.env.example) را با نام `.env` کپی کنید. در Production فایل `.env` خوانده نمی‌شود و باید متغیر محیطی بگذارید.
+- **It cannot change your data.** Only one `SELECT` gets through, a default-deny list guards tables, columns and functions, and the file is opened read-only.
+- **The numbers are computed, not written by a model.** If a model's sentence contains a number that is not in the result, the sentence is dropped.
+- **It stays quiet when there is nothing to say.** On ten databases of pure noise the automatic search reported no findings.
+- **Everything shows its SQL.**
 
-| متغیر | پیش‌فرض | کاربرد |
-|---|---|---|
-| `ASK_SQL_ENVIRONMENT` | `development` | `production` برای استقرار |
-| `ASK_SQL_DATA_DIR` | `~/.ask_sql` | محل دیتابیس‌ها و فایل کاربران؛ در Production الزامی |
-| `ANTHROPIC_API_KEY` | — | فعال‌کردن Claude در چت |
-| `ASK_SQL_CLAUDE_MODEL` | `claude-sonnet-5-6` | |
-| `ASK_SQL_OLLAMA_URL` | `http://127.0.0.1:11434` | |
-| `ASK_SQL_OLLAMA_MODEL` | `llama3.1:8b` | |
-| `ASK_SQL_SHARE_ROWS_WITH_CLOUD` | `false` | فرستادن ردیف‌های تکی به مدل ابری |
-| `ASK_SQL_MAX_UPLOAD_MB` | `200` | حجم هر فایل |
-| `ASK_SQL_QUESTIONS_PER_MINUTE` | `20` | برای هر نشست |
-| `ASK_SQL_SESSION_HOURS` | `12` | عمر نشست بی‌استفاده |
+The full test record, including what failed, is in [reports](reports/step-08.md) (in Persian).
 
-## اتصال Claude از راه MCP
+## Use it from an MCP client
 
-این تنظیم را در فایل `.mcp.json` پوشهٔ پروژه بگذارید و مسیر Python محیط مجازی خودتان را بنویسید. این فایل در Git ثبت نمی‌شود.
+After installing, add this to your client's MCP configuration:
 
 ```json
-{
-  "mcpServers": {
-    "ask-sql": {
-      "command": "C:/Users/<you>/.venvs/ask-sql/Scripts/python.exe",
-      "args": ["-m", "ask_sql.mcp_server.server"]
-    }
-  }
-}
+{ "mcpServers": { "ask-sql": { "command": "ask-sql-mcp" } } }
 ```
 
-سپس یک نشست تازه باز کنید. همهٔ فایل‌های SQLite که مستقیم داخل `ASK_SQL_DATA_DIR` باشند با نامشان در دسترس‌اند. ستون‌هایی که حساس تشخیص داده شوند همیشه بسته‌اند.
+SQLite files placed in `~/.ask_sql` become available by name.
 
-## حریم خصوصی
+## Limits
 
-- مدل محلی: داده فقط به نشانی `ASK_SQL_OLLAMA_URL` فرستاده می‌شود که به‌طور پیش‌فرض همین رایانه است.
-- مدل ابری: ساختار جدول‌ها، بازهٔ عددها و تاریخ‌ها، مقدار ستون‌های دسته‌ای و نتایج تجمیعی را می‌بیند. ردیف‌های تکی فقط با اجازهٔ شما فرستاده می‌شوند.
-- ستون‌های شخصی با نام و الگوی داده تشخیص داده می‌شوند و این تشخیص قطعی نیست. پیش از اتصال دادهٔ واقعی به مدل ابری، ستون‌ها را بررسی کنید.
+- SQLite only. PostgreSQL and MySQL are not supported yet.
+- Conversations are not saved.
+- There is no login page. Read [the deployment guide](docs/deployment.md) before putting it on the internet.
 
-## توسعه
+## Settings
 
-```powershell
-& "$HOME\.venvs\ask-sql\Scripts\python.exe" -m pip install -c constraints.txt -e ".[dev]"
-& "$HOME\.venvs\ask-sql\Scripts\python.exe" -m pytest -n 6
-& "$HOME\.venvs\ask-sql\Scripts\python.exe" -m ruff check .
+Put these in `~/.ask_sql/.env`, or set them as environment variables. [.env.example](.env.example) lists them all.
+
+| Variable | Default |
+|---|---|
+| `ANTHROPIC_API_KEY` | not set |
+| `ASK_SQL_CLAUDE_MODEL` | `claude-sonnet-5-6` |
+| `ASK_SQL_OLLAMA_MODEL` | `llama3.1:8b` |
+| `ASK_SQL_OLLAMA_URL` | `http://127.0.0.1:11434` |
+| `ASK_SQL_SHARE_ROWS_WITH_CLOUD` | `false` |
+
+## Docker
+
+```bash
+git clone https://github.com/amirhsafaei2001/ask-sql && cd ask-sql
+docker compose up --build
 ```
 
-- [معماری و راهنمای توسعه](docs/architecture.md)
-- [استقرار آنلاین و Docker](docs/deployment.md)
-- [نتیجهٔ آزمون پذیرش](reports/step-08.md)
+## Develop
 
-فونت Vazirmatn با [مجوز OFL](src/ask_sql/ui/static/Vazirmatn-OFL.txt) همراه برنامه است.
+```bash
+git clone https://github.com/amirhsafaei2001/ask-sql && cd ask-sql
+uv venv --python 3.12
+uv pip install -c constraints.txt -e ".[dev]"
+uv run --no-sync pytest -n 6
+```
+
+[How it is built](docs/architecture.md) (in Persian).
+
+## Licence
+
+[MIT](LICENSE). The Vazirmatn typeface is included under the [OFL](docs/assets/Vazirmatn-OFL.txt). All sample data is synthetic.

@@ -46,7 +46,9 @@ class Settings(BaseSettings):
 
 
 def load_settings() -> Settings:
-    """Load settings; a local .env file is honoured outside production only."""
+    """Load settings. Outside production, .env files are read too: first the one in the user's
+    data folder, then the one in the current folder, which wins.
+    """
     if os.environ.get("ASK_SQL_ENVIRONMENT", "").lower() == "production":
         return Settings(_env_file=None)
-    return Settings(_env_file=".env")
+    return Settings(_env_file=(Path.home() / ".ask_sql" / ".env", ".env"))

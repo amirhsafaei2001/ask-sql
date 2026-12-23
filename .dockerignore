@@ -3,7 +3,7 @@
 !pyproject.toml
 !constraints.txt
 !README.md
+!LICENSE
 !src
-!sample_data
 **/__pycache__
 **/*.egg-info

@@ -4,7 +4,7 @@ from contextlib import closing
 
 import pytest
 
-from sample_data import generate
+from ask_sql.sample_data import generate
 
 EXPECTED_FOREIGN_KEYS = {
     ("doctors", "clinic_id", "clinics"),

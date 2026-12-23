@@ -10,9 +10,9 @@ from test_chat import ScriptedModel
 
 from ask_sql.chat import ChatEngine
 from ask_sql.chat.intent import Search, search_kind
+from ask_sql.sample_data import generate
 from ask_sql.services import Explorer, Target, Workspace
 from ask_sql.services import explorer as module
-from sample_data import generate
 
 NO_SHOW = Target("appointments", "status", "no_show")
 LEAD = "روز بین booked_on و scheduled_at"

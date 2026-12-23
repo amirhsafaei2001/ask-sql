@@ -1,7 +1,7 @@
 import pytest
 
 from acceptance.databases import build_library
-from sample_data import generate
+from ask_sql.sample_data import generate
 
 
 @pytest.fixture(scope="session")

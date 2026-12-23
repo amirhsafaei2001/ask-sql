@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from sample_data import generate
+from ask_sql.sample_data import generate
 
 
 def build_library(path: Path) -> None:

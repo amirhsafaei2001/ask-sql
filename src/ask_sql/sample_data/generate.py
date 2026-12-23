@@ -1,6 +1,6 @@
 """Build the synthetic clinic-network database.
 
-Run with: python -m sample_data.generate
+Run with: python -m ask_sql.sample_data.generate
 
 The data is fully synthetic and deterministic for a given seed. Known patterns are
 planted on purpose (see the constants below) so later analyses can be checked

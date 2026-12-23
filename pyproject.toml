@@ -8,6 +8,10 @@ version = "0.1.0"
 description = "Universal AI-powered SQL data analyst"
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Amir.H.Safaei" }]
+keywords = ["sql", "sqlite", "data-analysis", "mcp", "persian", "ollama"]
 dependencies = [
     "anthropic>=1,<2",
     "httpx2>=2",
@@ -21,6 +25,10 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "pytest-xdist>=3.6", "ruff>=0.8"]
+
+[project.urls]
+Homepage = "https://amirhsafaei2001.github.io/ask-sql/"
+Repository = "https://github.com/amirhsafaei2001/ask-sql"
 
 [project.scripts]
 ask-sql = "ask_sql.ui.__main__:main"

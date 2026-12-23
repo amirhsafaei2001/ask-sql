@@ -1,26 +1,74 @@
-"""Start the web interface: python -m ask_sql.ui [--host 127.0.0.1] [--port 8501]"""
+"""Start Ask SQL: prepare the sample database, serve the page and open it in the browser."""
 
 import argparse
+import socket
 import sys
+import threading
+import time
+import urllib.request
+import webbrowser
 from pathlib import Path
 
 from streamlit.web import cli
 
 from ask_sql.config import load_settings
+from ask_sql.sample_data import generate
+
+LOCAL = "127.0.0.1"
+DEFAULT_PORT = 8501
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="ask-sql")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8501)
+    parser = argparse.ArgumentParser(prog="ask-sql", description="Ask your SQLite data questions.")
+    parser.add_argument("--host", default=LOCAL, help="address to listen on")
+    parser.add_argument("--port", type=int, help=f"default: {DEFAULT_PORT} or the next free one")
+    parser.add_argument("--no-browser", action="store_true", help="do not open a browser")
     options = parser.parse_args()
     settings = load_settings()
+    if not settings.sample_db_path.exists():
+        print("Creating the sample database ...", flush=True)
+        generate.build(settings.sample_db_path)
+
+    port = options.port or free_port(options.host)
+    address = f"http://localhost:{port}"
+    print(f"\n  Ask SQL is starting at {address}\n  Press Ctrl+C to stop.\n", flush=True)
+    if not options.no_browser and options.host == LOCAL:
+        threading.Thread(target=open_when_ready, args=(address, port), daemon=True).start()
+    serve(options.host, port, settings.max_upload_mb)
+
+
+def free_port(host: str) -> int:
+    """The usual port, or the next one that nothing else uses."""
+    for port in range(DEFAULT_PORT, DEFAULT_PORT + 50):
+        with socket.socket() as probe:
+            try:
+                probe.bind((host, port))
+            except OSError:
+                continue
+            return port
+    raise SystemExit("No free port was found; choose one with --port.")
+
+
+def open_when_ready(address: str, port: int, seconds: float = 90) -> None:
+    # A system proxy must not be asked for a page on this computer.
+    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            with direct.open(f"http://{LOCAL}:{port}/_stcore/health", timeout=2):
+                webbrowser.open(address)
+                return
+        except OSError:
+            time.sleep(0.4)
+
+
+def serve(host: str, port: int, max_upload_mb: int) -> None:
     flags = {
-        "server.address": options.host,
-        "server.port": options.port,
+        "server.address": host,
+        "server.port": port,
         "server.headless": "true",
         "server.enableStaticServing": "true",
-        "server.maxUploadSize": settings.max_upload_mb,
+        "server.maxUploadSize": max_upload_mb,
         "server.fileWatcherType": "none",
         "browser.gatherUsageStats": "false",
         # Details of unexpected errors belong in the log, not on the page.

@@ -1,7 +1,5 @@
 # استقرار
 
-> Dockerfile و `compose.yaml` نوشته شده‌اند، ولی چون Docker روی سیستم توسعه نصب نبود **هنوز ساخته و اجرا نشده‌اند**. نخستین ساخت را آزمایشی بدانید.
-
 ## اجرا با Docker
 
 ```bash
@@ -9,7 +7,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-برنامه روی `http://127.0.0.1:8501` در دسترس است و سلامت آن از `/_stcore/health` بررسی می‌شود. دیتابیس نمونه هنگام ساخت image تولید می‌شود. داده در volume به نام `data` می‌ماند.
+برنامه روی `http://127.0.0.1:8501` در دسترس است و سلامت آن از `/_stcore/health` بررسی می‌شود. دیتابیس نمونه در اولین اجرا ساخته می‌شود. داده در volume به نام `data` می‌ماند.
 
 کلید Claude را در محیط یا در فایل `.env` کنار `compose.yaml` بگذارید. کلید وارد image نمی‌شود، چون `.dockerignore` فقط فایل‌های لازم را راه می‌دهد.
 
@@ -20,8 +18,7 @@ docker compose ps
 ```bash
 export ASK_SQL_ENVIRONMENT=production
 export ASK_SQL_DATA_DIR=/var/lib/ask-sql
-python -m sample_data.generate
-ask-sql --host 127.0.0.1 --port 8501
+ask-sql --host 127.0.0.1 --port 8501 --no-browser
 ```
 
 حالت Production بدون `ASK_SQL_DATA_DIR` شروع نمی‌شود و فایل `.env` را نمی‌خواند.

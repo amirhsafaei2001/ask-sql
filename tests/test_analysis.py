@@ -16,9 +16,9 @@ from ask_sql.charts import (
     suggest_charts,
 )
 from ask_sql.db import SQLiteInspector, inspect_database
+from ask_sql.sample_data import generate
 from ask_sql.security import AccessPolicy, SQLiteGate
 from ask_sql.text import fa_number, fa_percent
-from sample_data import generate
 
 MONTHS = pd.date_range("2024-01-01", periods=24, freq="MS")
 CLINIC_3 = generate.CLINICS[generate.OUTAGE_CLINIC_ID - 1][0]
