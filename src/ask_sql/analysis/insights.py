@@ -193,7 +193,7 @@ def _season(times, values, number, name) -> Insight | None:
 
 
 def _trend(times, values, number, name) -> Insight | None:
-    """Mann-Kendall test for direction, Theil-Sen slope for size."""
+    """Mann-Kendall test and Theil-Sen slope for direction, ends of the series for size."""
     n = len(values)
     if n < 8:
         return None
@@ -203,9 +203,11 @@ def _trend(times, values, number, name) -> Insight | None:
     z = (abs(balance) - 1) / math.sqrt(n * (n - 1) * (2 * n + 5) / 18)
     p = math.erfc(z / math.sqrt(2))
     slope = float(np.median(difference / (j - i)))
-    start = float(np.median(values - slope * np.arange(n)))
-    change = slope * (n - 1) / abs(start) if start else math.inf
-    if p > 0.005 or abs(change) < MIN_CHANGE:
+    # Size from typical values at both ends: a straight line can overshoot below zero.
+    quarter = max(2, n // 4)
+    start, end = float(np.median(values[:quarter])), float(np.median(values[-quarter:]))
+    change = (end - start) / abs(start) if start else math.inf
+    if p > 0.005 or abs(change) < MIN_CHANGE or (change > 0) != (slope > 0):
         return None
     monthly = is_monthly(times)
     size = f" حدود {fa_percent(abs(change))}" if math.isfinite(change) else ""

@@ -96,7 +96,17 @@ def test_group_without_its_name_gets_labelled(local):
     answer, _ = ask(local, "بیماران هر شهر؟", plan(sql), ProviderError("x"))
     assert answer.outcome.result.rows[0] == ("تهران", 1220)
     untouched = [preset.sql for preset in PRESETS] + ["SELECT city, count(*) FROM t GROUP BY 1"]
-    assert [q for q in untouched if label_groups(q, "sqlite") != q] == []
+    assert [q for q in untouched if label_groups(q, local.schema) != q] == []
+
+
+def test_grouped_key_brings_its_name(local):
+    """llama3.1:8b counted visits per clinic number."""
+    sql = """SELECT c.id, count(*) AS n FROM appointments a JOIN doctors d ON a.doctor_id = d.id
+             JOIN clinics c ON d.clinic_id = c.id GROUP BY c.id"""
+    rows = local.query(label_groups(sql, local.schema)).result.rows
+    assert ("درمانگاه مهر", 1, 6058) in rows and len(rows) == 6
+    people = "SELECT d.id, count(*) FROM doctors d GROUP BY d.id"
+    assert label_groups(people, local.schema) == people  # personal names are not added
 
 
 def test_unusable_output_is_asked_again_more_simply(local):

@@ -18,15 +18,18 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from ask_sql.charts import ChartSpec, check_spec
+from ask_sql.db import Role, Schema
 from ask_sql.db.joins import join_path, join_problems
 from ask_sql.providers import Message, ModelProvider, ProviderError, UnusableAnswer
 from ask_sql.security import QueryFailed, QueryRejected, Reason
 from ask_sql.security.aggregation import is_aggregated
 from ask_sql.security.validator import validate_select
+from ask_sql.services.explorer import Exploration, Explorer, Finding, Target
 from ask_sql.services.workspace import QueryOutcome, Workspace
 from ask_sql.text import fa_number, isolate
 
 from . import prompts
+from .intent import Search, search_kind
 from .verify import problem_with
 
 HISTORY = 3
@@ -56,7 +59,7 @@ REFUSALS = {
 
 @dataclass
 class ChatAnswer:
-    kind: str  # "result", "message", "refused" or "failed"
+    kind: str  # "result", "explored", "message", "refused" or "failed"
     text: str
     sql: str | None = None
     outcome: QueryOutcome | None = None
@@ -68,6 +71,7 @@ class ChatAnswer:
     model: str | None = None  # None: no model was involved
     attempts: int = 0
     seconds: float = 0
+    findings: tuple[Finding, ...] = ()  # of a search, each with its own query and chart
 
 
 class ChatEngine:
@@ -97,6 +101,8 @@ class ChatEngine:
             answer = ChatAnswer("refused", REFUSALS[Reason.EMPTY])
         elif self._is_sql(text):
             answer = self.run_sql(text)
+        elif search := search_kind(text, self.workspace.schema):
+            answer = self._search(search, text)
         elif self.provider is None:
             answer = ChatAnswer(
                 "failed", "برای پرسش به زبان طبیعی یک مدل انتخاب کنید، یا SQL بنویسید."
@@ -106,6 +112,97 @@ class ChatEngine:
             answer.model = f"{self.provider.name}/{self.provider.model}"
         answer.seconds = time.monotonic() - started
         return answer
+
+    def explore(self) -> ChatAnswer:
+        """The most notable facts in the database. Needs no model."""
+        started = time.monotonic()
+        answer = _describe(Explorer(self.owner_workspace).overview(), Search.OVERVIEW)
+        answer.seconds = time.monotonic() - started
+        return answer
+
+    def _search(self, kind: Search, question: str) -> ChatAnswer:
+        """Many small queries chosen by code. The model only says what the question is about."""
+        explorer = Explorer(self.workspace)
+        if kind is Search.OVERVIEW:
+            self._on_step("explore")
+            return _describe(explorer.overview(), kind)
+        if kind is Search.CHANGES:
+            self._on_step("explore")
+            return _describe(explorer.changes(), kind)
+        try:
+            if kind is Search.ANOMALIES:
+                tables = [t.name for t in self.workspace.schema.tables if t.kind != "view"]
+                task = f'If it names no single table, answer "{prompts.NONE}".'
+                (table,) = self._choose(question, task, tables, ("table",))
+                self._on_step("explore")
+                return self._signed(_describe(explorer.anomalies(table), kind))
+            target, other = self._choose_target(question, explorer, kind)
+        except ProviderError as error:
+            return ChatAnswer("failed", str(error), attempts=1)
+        if target is None:
+            return ChatAnswer(
+                "message",
+                "نتوانستم تشخیص دهم سؤال دربارهٔ کدام ستون است؛ نام آن را دقیق‌تر بنویسید.",
+            )
+        self._on_step("explore")
+        if other and other.table == target.table and other.column != target.column:
+            found = explorer.relation(target, other)
+            return self._signed(_describe(found, kind, target, other))
+        return self._signed(_describe(explorer.drivers(target), Search.DRIVERS, target))
+
+    def _choose_target(
+        self, question: str, explorer: Explorer, kind: Search
+    ) -> tuple[Target | None, Target | None]:
+        """What to explain, and for a relation the other column. First columns, then a value:
+        small models get lost in one long list."""
+        columns: dict[str, list[Target]] = {}
+        for item in explorer.targets():
+            columns.setdefault(f"{item.table}.{item.column}", []).append(item)
+        labels = {
+            name if items[0].value is None else f"{name} ({', '.join(map(_value, items))})": items
+            for name, items in columns.items()
+        }
+        if kind is Search.DRIVERS:
+            task = "outcome: the column that holds what the question wants to explain."
+            (chosen,) = self._choose(question, task, list(labels), ("outcome",))
+            first = None
+        else:
+            task = "first and second: the two columns whose relationship is asked about."
+            first, chosen = self._choose(question, task, list(labels), ("first", "second"))
+        if chosen is None:
+            return None, None
+        items = labels[chosen]
+        target = items[0]
+        if target.value is not None:
+            task = "value: the value that means what the question wants to explain."
+            values = {_value(item): item for item in items}
+            (value,) = self._choose(question, task, list(values), ("value",))
+            if value is None:
+                return None, None
+            target = values[value]
+        return target, labels[first][0] if first else None
+
+    def _signed(self, answer: ChatAnswer) -> ChatAnswer:
+        if self.provider:
+            answer.model = f"{self.provider.name}/{self.provider.model}"
+        return answer
+
+    def _choose(
+        self, question: str, task: str, options: list[str], names: tuple[str, ...]
+    ) -> list[str | None]:
+        """Ask the model to pick options. None stands for no answer."""
+        if self.provider is None:
+            if names == ("table",):
+                return [None]
+            raise ProviderError("برای این پرسش یک مدل انتخاب کنید تا ستون موردنظر تشخیص داده شود.")
+        self._on_step("choose")
+        request = json.dumps({"question": question, "options": options}, ensure_ascii=False)
+        reply = self.provider.complete(
+            prompts.CHOOSER.format(task=task),
+            [Message("user", request)],
+            prompts.choice_schema(options, names),
+        )
+        return [reply.get(n) if reply.get(n) in options else None for n in names]
 
     def run_sql(self, sql: str) -> ChatAnswer:
         """The user's own SQL. No model sees it or its result."""
@@ -175,7 +272,9 @@ class ChatEngine:
                     message or "مدل نتوانست این پرسش را به کوئری تبدیل کند؛ آن را دقیق‌تر بنویسید.",
                     attempts=attempt,
                 )
-            sql = label_groups(to_dialect(sql, self.workspace.schema.dialect), "sqlite")
+            sql = label_groups(
+                to_dialect(sql, self.workspace.schema.dialect), self.workspace.schema
+            )
             suspicious = join_problems(sql, self.workspace.schema)
             if suspicious and attempt == 1:
                 messages += [
@@ -272,6 +371,42 @@ class ChatEngine:
             )
 
 
+def _describe(
+    exploration: Exploration,
+    kind: Search,
+    target: Target | None = None,
+    other: Target | None = None,
+) -> ChatAnswer:
+    """Say what a search found, and just as clearly what it did not find."""
+    findings = exploration.findings
+    searched = f"{fa_number(exploration.queries)} کوئری امن"
+    if kind is Search.DRIVERS:
+        weak = [
+            isolate(name)
+            for name in exploration.tested
+            if name not in {f.insight.facts["factor"] for f in findings}
+        ]
+        if findings:
+            count = "یک عامل" if len(findings) == 1 else f"{fa_number(len(findings))} عامل"
+            text = f"از میان {fa_number(len(exploration.tested))} عامل بررسی‌شده، {count} با "
+            text += f"{isolate(target.name)} ارتباط روشن دارد."
+        else:
+            text = f"هیچ عاملی ارتباط روشنی با {isolate(target.name)} نداشت."
+        if weak:
+            text += f" این‌ها اثر محسوسی نداشتند: {'، '.join(weak[:8])}."
+    elif kind is Search.RELATION:
+        pair = f"{isolate(other.name)} و {isolate(target.name)}"
+        text = f"بین {pair} ارتباط روشنی هست." if findings else f"بین {pair} ارتباط روشنی دیده نشد."
+    elif findings:
+        text = f"با {searched}، {fa_number(len(findings))} یافتهٔ مهم پیدا شد."
+    else:
+        text = f"با {searched} الگوی روشنی پیدا نشد؛ این داده‌ها تغییر ناگهانی یا رابطهٔ قوی ندارند."
+    notes = []
+    if not exploration.complete:
+        notes.append("جست‌وجو به سقف زمان یا تعداد کوئری رسید و کامل نشد.")
+    return ChatAnswer("explored", text, findings=findings, notes=notes)
+
+
 def model_chart(report: dict, frame: pd.DataFrame) -> tuple[ChartSpec | None, str | None]:
     """The model's chart if it fits the data, otherwise the reason it does not."""
     kind = report.get("chart_type")
@@ -320,31 +455,54 @@ def to_dialect(sql: str, dialect: str) -> str:
         return sql  # the gate will explain what is wrong
 
 
-def label_groups(sql: str, dialect: str) -> str:
-    """Show the columns a query groups by; without them nobody can tell the rows apart."""
+def _value(target: Target) -> str:
+    return str(target.value)
+
+
+def label_groups(sql: str, schema: Schema) -> str:
+    """Show what each row of a grouped result is about.
+
+    Adds grouping columns the query left out, and the name that belongs to a grouped key:
+    "clinic 3" means little without its name.
+    """
     try:
-        select = sqlglot.parse_one(sql, read=dialect)
+        select = sqlglot.parse_one(sql, read=schema.dialect)
     except (SqlglotError, RecursionError):
         return sql
     group = select.args.get("group") if isinstance(select, exp.Select) else None
-    if not group:
-        return sql
-    shown = {c.unalias().sql() for c in select.expressions} | {
-        c.alias_or_name for c in select.expressions
-    }
-    names = {c.unalias().name for c in select.expressions if isinstance(c.unalias(), exp.Column)}
-    missing = [
-        g
-        for g in group.expressions
-        if isinstance(g, exp.Column) and g.sql() not in shown and g.name not in names
-    ]
-    # Positions in ORDER BY would shift if a column were added.
-    ordered = select.args.get("order")
+    ordered = select.args.get("order") if group else None
     positional = ordered and any(isinstance(o.this, exp.Literal) for o in ordered.expressions)
-    if not missing or positional or select.find(exp.Star, bfs=True) in select.expressions:
+    # Positions would shift, and * already shows everything.
+    if not group or positional or any(isinstance(c, exp.Star) for c in select.expressions):
         return sql
-    select.set("expressions", [*(g.copy() for g in missing), *select.expressions])
-    return select.sql(dialect)
+    shown = {c.unalias().sql() for c in select.expressions}
+    shown |= {c.alias_or_name for c in select.expressions}
+    shown |= {c.unalias().name for c in select.expressions if isinstance(c.unalias(), exp.Column)}
+    keys = [g for g in group.expressions if isinstance(g, exp.Column)]
+    added = [k for k in keys if k.sql() not in shown and k.name not in shown]
+    names = [name for key in keys if (name := _name_of(key, select, schema))]
+    names = [n for n in names if n.sql() not in shown and n.sql() not in {k.sql() for k in keys}]
+    if not added and not names:
+        return sql
+    select.set("expressions", [*(c.copy() for c in (*names, *added)), *select.expressions])
+    group.set("expressions", [*group.expressions, *(n.copy() for n in names)])
+    return select.sql(schema.dialect)
+
+
+def _name_of(key: exp.Column, select: exp.Select, schema: Schema) -> exp.Column | None:
+    """The label column of the table whose primary key this is."""
+    source = select.args.get("from_") or select.args.get("from")
+    joined = [source.this, *(j.this for j in select.args.get("joins") or ())] if source else []
+    tables = {t.name.lower(): t for t in schema.tables}
+    for item in joined:
+        if not isinstance(item, exp.Table) or item.alias_or_name.lower() != key.table.lower():
+            continue
+        table = tables.get(item.name.lower())
+        if table is None or [k.lower() for k in table.primary_key] != [key.name.lower()]:
+            return None
+        label = next((c for c in table.columns if c.role is Role.LABEL and not c.sensitive), None)
+        return label and exp.column(label.name, table=key.table, quoted=True)
+    return None
 
 
 def _failure_text(error: QueryFailed) -> str:

@@ -18,7 +18,7 @@ API آینده ─────────────────┘       ├�
 | `charts` | Chart Spec، پیشنهاد قاعده‌محور، رندر Plotly |
 | `providers` | رابط مدل، Ollama و Claude |
 | `chat` | گفت‌وگو، پرامپت‌ها، بررسی پاسخ مدل |
-| `services` | Workspace، فهرست دیتابیس‌ها، نشست کاربران |
+| `services` | Workspace، کاوش خودکار (`explorer.py`)، فهرست دیتابیس‌ها، نشست کاربران |
 | `mcp_server` | ابزارهای MCP |
 | `ui` | صفحهٔ Streamlit و هویت بصری |
 
@@ -52,7 +52,7 @@ print(outcome.result.rows, outcome.analysis.insights, outcome.charts)
 1. **Inspector** مطابق `db/inspection.py` برای خواندن ساختار و پروفایل ستون‌ها.
 2. **Gate** با همان متدهای `check` و `run`. Authorizer مخصوص SQLite است؛ اینجا کاربر دیتابیس فقط با حق `SELECT` روی جدول‌های مجاز، تراکنش `READ ONLY`، `statement_timeout` و فهرست مجاز توابع لازم است. پارسر به‌تنهایی کافی نیست.
 
-`Workspace`، چند پیشنهاد آماده و کنترل پیوندها فعلاً گویش SQLite را فرض می‌کنند و باید گویش را از Schema بگیرند.
+`Workspace`، کاوش خودکار، چند پیشنهاد آماده و کنترل پیوندها فعلاً گویش SQLite را فرض می‌کنند و باید گویش را از Schema بگیرند.
 
 ## تصمیم‌های ثبت‌شده
 

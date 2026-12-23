@@ -70,11 +70,11 @@ def answer_text(answer: ChatAnswer, *, with_text: bool = True) -> str:
     return "".join(parts) or "<span></span>"
 
 
-def findings(insights: tuple[Insight, ...]) -> str:
+def findings(insights: tuple[Insight, ...], *, first: bool = True) -> str:
     items = []
     for index, insight in enumerate(insights):
         # Size shows importance: one leading finding, then clear ones, then weak ones.
-        level = "high" if index == 0 else "mid" if insight.score >= 0.6 else "low"
+        level = "high" if index == 0 and first else "mid" if insight.score >= 0.6 else "low"
         alert = " alert" if insight.kind in ALERTS and insight.score >= 0.6 else ""
         caution = f" {insight.caution}" if insight.caution else ""
         items.append(

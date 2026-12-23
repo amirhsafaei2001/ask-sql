@@ -75,7 +75,7 @@ def render(
             _heatmap(figure, spec, data, theme)
     figure.update_layout(
         title={
-            "text": f"<b>{_safe(spec.title)}</b>",
+            "text": f"<b>{_label(spec.title)}</b>",
             **{"x": 1, "xanchor": "right", "xref": "container", "pad": {"r": 24}},
             "font": {"size": 16, "color": theme.ink},
         },
@@ -93,6 +93,11 @@ def render(
 def _safe(value: object) -> str:
     """Plotly renders some HTML in labels; text from the database must stay text."""
     return html.escape(str(value), quote=False)
+
+
+def _label(text: str) -> str:
+    """Chart text is laid out left to right, which would reorder mixed Persian and English."""
+    return rtl(_safe(text)) if RTL.search(text) else _safe(text)
 
 
 def _names(values: pd.Series) -> list[str]:
@@ -125,7 +130,7 @@ def _margins(left: list[str], right: list[str] = ()) -> dict:
 def _measure_name(figure: go.Figure, name: str) -> None:
     """Name the vertical axis horizontally above it: rotated Persian is hard to read."""
     figure.add_annotation(
-        **{"text": _safe(name), "xref": "paper", "yref": "paper", "x": 0, "y": 1.02},
+        **{"text": _label(name), "xref": "paper", "yref": "paper", "x": 0, "y": 1.02},
         **{"showarrow": False, "xanchor": "left", "yanchor": "bottom"},
     )
 
@@ -148,7 +153,7 @@ def _value_axis(values: pd.Series, title: str, theme: Theme, *, zero: bool) -> d
         low, high = min(low, 0), max(high, 0)
     ticks = _ticks(low, high)
     return {
-        "title": {"text": _safe(title), "font": {"color": theme.muted}},
+        "title": {"text": _label(title), "font": {"color": theme.muted}},
         "tickvals": ticks,
         "ticktext": [_number(t, 2) for t in ticks],
         "range": [ticks[0], ticks[-1]],
@@ -162,7 +167,7 @@ def _position_axis(values: pd.Series, title: str, theme: Theme, most: int = 8) -
     points = values.drop_duplicates().sort_values()
     points = points.iloc[:: max(1, math.ceil(len(points) / most))]
     axis = {
-        "title": {"text": _safe(title), "font": {"color": theme.muted}},
+        "title": {"text": _label(title), "font": {"color": theme.muted}},
         "tickvals": list(points),
         "ticktext": _names(points),
         "showgrid": False,
@@ -385,7 +390,7 @@ def _heatmap(figure, spec, data, theme) -> None:
         height=170 + 38 * len(rows),
         margin=margins | {"l": margins["l"] + 24},
         xaxis={
-            "title": {"text": _safe(spec.x_label or spec.x)},
+            "title": {"text": _label(spec.x_label or spec.x)},
             **{"tickvals": list(shown), "ticktext": [columns[i] for i in shown]},
             "tickangle": 0,
             "showgrid": False,

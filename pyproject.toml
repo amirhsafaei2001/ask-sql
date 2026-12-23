@@ -31,7 +31,7 @@ packages = ["src/ask_sql"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = [".", "tests"]
 
 [tool.ruff]
 line-length = 100
@@ -46,3 +46,4 @@ ignore = ["S311"]
 "tests/*" = ["S101", "S608"]
 # Identifiers cannot be bound as parameters; the inspector quotes every one of them.
 "src/ask_sql/db/sqlite.py" = ["S608"]
+"src/ask_sql/services/explorer.py" = ["S608"]

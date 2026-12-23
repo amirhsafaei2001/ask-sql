@@ -336,4 +336,13 @@ def test_range_bars_keep_their_order_and_labels_are_readable():
     figure = render(chart, frame)
     shown = [label.strip() for label in figure.layout.yaxis.ticktext]
     assert shown[::-1] == ["0-2", "3-7", "8-14", "15-30", "31+"]
-    assert figure.layout.xaxis.title.text == "نرخ غیبت (٪)"
+    assert figure.layout.xaxis.title.text.strip("\u2067\u2069") == "نرخ غیبت (٪)"
+
+
+def test_mixed_language_titles_keep_their_order():
+    frame = pd.DataFrame({"c": list("abc"), "n": [3, 2, 1]})
+    chart = ChartSpec(type="bar", x="c", y="n", title="تعداد orders به تفکیک shops.name")
+    title = render(chart, frame).layout.title.text
+    assert title == "<b>\u2067تعداد orders به تفکیک shops.name\u2069</b>"
+    english = render(chart.model_copy(update={"title": "Orders by shop"}), frame)
+    assert english.layout.title.text == "<b>Orders by shop</b>"

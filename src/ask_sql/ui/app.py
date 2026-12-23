@@ -27,11 +27,14 @@ for (const delay of [100, 900]) {
   }, delay);
 }
 </script>"""
+EXPLORE = "مهم‌ترین نکته‌های این داده‌ها چیست؟"
 PROVIDER_NAMES = {"ollama": "مدل محلی", "claude": "Claude"}
 STEPS = {
     "plan": "مدل در حال نوشتن SQL است",
     "repair": "SQL ایراد داشت؛ مدل آن را اصلاح می‌کند",
     "run": "کوئری در حال اجراست",
+    "choose": "مدل تشخیص می‌دهد سؤال دربارهٔ چیست",
+    "explore": "داده‌ها با چند ده کوئری امن کاویده می‌شوند",
     "explain": "نتیجه آماده است؛ مدل آن را توضیح می‌دهد",
 }
 
@@ -161,6 +164,9 @@ def suggestions(engine: ChatEngine) -> list[tuple[str, str, ChartSpec | None]]:
 
 def show_suggestions(engine: ChatEngine, title: str, limit: int) -> None:
     items = suggestions(engine)[:limit]
+    asked = {question for question, _ in st.session_state.turns}
+    if EXPLORE not in asked:
+        items = [(EXPLORE, "", None), *items[: limit - 1]]
     if not items:
         return
     st.html(f'<p class="section">{title}</p>')
@@ -170,6 +176,9 @@ def show_suggestions(engine: ChatEngine, title: str, limit: int) -> None:
             kind = "first" if index == 0 else "more"
             key = f"suggest-{kind}-{turn}-{index}"
             if st.button(blocks.button_label(question), key=key, width="stretch"):
+                if question == EXPLORE:
+                    with st.spinner(STEPS["explore"]):
+                        add_turn(question, engine.explore())
                 answer = engine.run_sql(sql)
                 if chart and answer.outcome:
                     answer.chart = chart
@@ -190,6 +199,8 @@ def show_answer(index: int, question: str, answer: ChatAnswer) -> None:
     st.html(blocks.answer_text(answer, with_text=not findings_lead))
     if findings_lead:
         st.html(blocks.findings(insights))
+    if answer.findings:
+        show_search(index, answer)
     if answer.outcome:
         show_result(index, answer, with_findings=not findings_lead)
     if answer.notes:
@@ -202,6 +213,25 @@ def show_answer(index: int, question: str, answer: ChatAnswer) -> None:
         with st.expander("جزئیات فنی"):
             st.code(answer.detail, language=None, wrap_lines=True)
     st.html(blocks.source(answer))
+
+
+def show_search(index: int, answer: ChatAnswer) -> None:
+    """Each finding with the chart and query that prove it; the first one is open."""
+    for number, finding in enumerate(answer.findings):
+        st.html(blocks.findings((finding.insight,), first=number == 0))
+        with st.expander("نمودار و SQL", expanded=number == 0):
+            if finding.chart:
+                figure = render(
+                    finding.chart, finding.outcome.frame, theme=LIGHT, insights=[finding.insight]
+                )
+                st.plotly_chart(
+                    figure,
+                    theme=None,
+                    key=f"search-{index}-{number}",
+                    config={"displayModeBar": False},
+                    alt=finding.chart.title,
+                )
+            st.code(finding.outcome.result.sql, language="sql", wrap_lines=True)
 
 
 def show_result(index: int, answer: ChatAnswer, *, with_findings: bool) -> None:

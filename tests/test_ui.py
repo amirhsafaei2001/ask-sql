@@ -106,6 +106,15 @@ def test_page_without_any_database(page, tmp_path):
     assert not app.exception and "هنوز دیتابیسی وصل نیست" in html_of(app)
 
 
+def test_search_works_without_a_model(page):
+    app = page.run()
+    suggestion(app, "مهم‌ترین نکته").click().run()
+    assert not app.exception
+    text = html_of(app)
+    assert "درمانگاه سپید" in text and "یافتهٔ مهم پیدا شد" in text and "بدون استفاده از مدل" in text
+    assert len(app.expander) >= 4 and app.code[0].value.startswith("SELECT")
+
+
 # HTML pieces
 
 
