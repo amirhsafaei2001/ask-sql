@@ -1,0 +1,38 @@
+"""Application settings, read from ASK_SQL_* environment variables."""
+
+import os
+from pathlib import Path
+from typing import Literal, Self
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    # hide_input_in_errors: a bad value may be a secret, so never echo it.
+    model_config = SettingsConfigDict(
+        env_prefix="ASK_SQL_", extra="ignore", hide_input_in_errors=True
+    )
+
+    environment: Literal["development", "production"] = "development"
+    data_dir: Path | None = None
+
+    @model_validator(mode="after")
+    def _resolve_data_dir(self) -> Self:
+        if self.data_dir is None:
+            if self.environment == "production":
+                raise ValueError("ASK_SQL_DATA_DIR is required in production")
+            self.data_dir = Path.home() / ".ask_sql"
+        self.data_dir = self.data_dir.expanduser().resolve()
+        return self
+
+    @property
+    def sample_db_path(self) -> Path:
+        return self.data_dir / "clinics.db"
+
+
+def load_settings() -> Settings:
+    """Load settings; a local .env file is honoured outside production only."""
+    if os.environ.get("ASK_SQL_ENVIRONMENT", "").lower() == "production":
+        return Settings(_env_file=None)
+    return Settings(_env_file=".env")
