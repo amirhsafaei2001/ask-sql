@@ -1,0 +1,139 @@
+"""Separate users: each session sees the shared sample and only its own uploads."""
+
+import re
+import secrets
+import shutil
+import threading
+import time
+from collections import deque
+from pathlib import Path
+from typing import BinaryIO
+
+from ask_sql.config import Settings
+from ask_sql.db import DatabaseError, Schema, SQLiteInspector, inspect_database
+
+from .workspace import Workspace
+
+CHUNK = 1 << 20
+MAX_FILES = 5
+
+
+class UploadError(Exception):
+    """The file was not accepted. The message is safe to show to users."""
+
+
+class TooManyQuestions(Exception):
+    pass
+
+
+class UserSession:
+    def __init__(self, session_id: str, folder: Path, settings: Settings):
+        self.id = session_id
+        self.last_used = time.monotonic()
+        self._folder = folder
+        self._settings = settings
+        self._schemas: dict[Path, tuple[int, Schema]] = {}
+        self._asked: deque[float] = deque()
+        self._lock = threading.Lock()
+
+    def databases(self) -> dict[str, Path]:
+        """Display name -> file, for this session only."""
+        found = {}
+        if self._settings.sample_db_path.is_file():
+            found["دیتابیس نمونه (درمانگاه‌ها)"] = self._settings.sample_db_path
+        if self._folder.is_dir():
+            found |= {f.name: f for f in sorted(self._folder.glob("*.db"))}
+        return found
+
+    def add_database(self, name: str, content: BinaryIO) -> str:
+        """Store an uploaded SQLite file after checking it. Returns its display name."""
+        if len(self.databases()) > MAX_FILES:
+            raise UploadError(f"در هر نشست حداکثر {MAX_FILES} فایل پذیرفته می‌شود.")
+        stem = re.sub(r"[^\w\- ]", "_", Path(name.replace("\\", "/")).stem).strip()[:60]
+        target = self._folder / f"{stem or 'database'}.db"
+        partial = self._folder / f"{secrets.token_hex(8)}.partial"
+        limit = self._settings.max_upload_mb * CHUNK
+        self._folder.mkdir(parents=True, exist_ok=True)
+        try:
+            size = 0
+            with partial.open("wb") as file:
+                while chunk := content.read(CHUNK):
+                    size += len(chunk)
+                    if size > limit:
+                        raise UploadError(
+                            f"حجم فایل بیشتر از {self._settings.max_upload_mb} مگابایت است."
+                        )
+                    file.write(chunk)
+            schema = inspect_database(SQLiteInspector(partial))
+            if not schema.tables:
+                raise UploadError("این دیتابیس جدولی ندارد.")
+            partial.replace(target)
+        except DatabaseError:
+            raise UploadError("فایل یک دیتابیس SQLite سالم نیست.") from None
+        finally:
+            partial.unlink(missing_ok=True)
+        return target.name
+
+    def workspace(self, database: str, *, allow_sensitive: bool) -> Workspace:
+        path = self.databases()[database]
+        changed = path.stat().st_mtime_ns
+        with self._lock:
+            known = self._schemas.get(path)
+            if known is None or known[0] != changed:
+                known = (changed, inspect_database(SQLiteInspector(path)))
+                self._schemas[path] = known
+        return Workspace(path, allow_sensitive=allow_sensitive, schema=known[1])
+
+    def count_question(self) -> None:
+        """Raise when this session asks too often."""
+        now = time.monotonic()
+        with self._lock:
+            while self._asked and now - self._asked[0] > 60:
+                self._asked.popleft()
+            if len(self._asked) >= self._settings.questions_per_minute:
+                raise TooManyQuestions
+            self._asked.append(now)
+
+    def close(self) -> None:
+        shutil.rmtree(self._folder, ignore_errors=True)
+
+
+class SessionManager:
+    def __init__(self, settings: Settings):
+        self._settings = settings
+        self._root = settings.data_dir / "sessions"
+        self._sessions: dict[str, UserSession] = {}
+        self._lock = threading.Lock()
+
+    def create(self) -> UserSession:
+        self.remove_expired()
+        session_id = secrets.token_urlsafe(32)
+        # The folder name does not reveal the session id.
+        folder = self._root / secrets.token_hex(16)
+        session = UserSession(session_id, folder, self._settings)
+        with self._lock:
+            self._sessions[session_id] = session
+        return session
+
+    def get(self, session_id: str) -> UserSession | None:
+        with self._lock:
+            session = self._sessions.get(session_id)
+            if session:
+                session.last_used = time.monotonic()
+            return session
+
+    def remove_expired(self) -> None:
+        limit = time.monotonic() - self._settings.session_hours * 3600
+        with self._lock:
+            expired = [s for s in self._sessions.values() if s.last_used < limit]
+            for session in expired:
+                del self._sessions[session.id]
+            active = {s._folder for s in self._sessions.values()}
+        for session in expired:
+            session.close()
+        # Folders left by an earlier run belong to nobody any more.
+        if self._root.is_dir():
+            cutoff = time.time() - self._settings.session_hours * 3600
+            for folder in self._root.iterdir():
+                if folder.is_dir() and folder not in active and folder.stat().st_mtime < cutoff:
+                    shutil.rmtree(folder, ignore_errors=True)

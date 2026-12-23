@@ -20,6 +20,7 @@ from mcp.types import ToolAnnotations
 from ask_sql.charts import ChartSpec, check_spec, render
 from ask_sql.config import Settings, load_settings
 from ask_sql.db import DatabaseError, Role, describe
+from ask_sql.db.joins import join_problems
 from ask_sql.db.sqlite import quote
 from ask_sql.security import QueryFailed, QueryRejected, RedactingFormatter, redact
 from ask_sql.security.aggregation import is_aggregated
@@ -87,8 +88,12 @@ def create_server(settings: Settings) -> MCPServer:
     @tool()
     def run_query(database: str, sql: str) -> dict:
         """Run one SELECT. Returns the result with computed insights and suggested charts."""
-        outcome = catalog.open(database).query(sql)
-        return _report(outcome, share_rows or is_aggregated(sql, "sqlite"))
+        workspace = catalog.open(database)
+        outcome = workspace.query(sql)
+        report = _report(outcome, share_rows or is_aggregated(sql, "sqlite"))
+        if problems := join_problems(sql, workspace.schema):
+            report["warning"] = problems
+        return report
 
     @tool(ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True))
     def create_chart(database: str, sql: str, chart: ChartSpec) -> dict:

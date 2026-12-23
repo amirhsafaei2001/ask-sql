@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +20,16 @@ class Settings(BaseSettings):
     share_rows_with_cloud: bool = False
     # For tests and demos only: records full tool calls, including SQL, as JSON lines.
     mcp_trace_file: Path | None = None
+
+    ollama_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "llama3.1:8b"
+    claude_model: str = "claude-sonnet-5-6"
+    # The standard variable name, so the usual Anthropic setup also works here.
+    anthropic_api_key: SecretStr | None = Field(None, validation_alias="ANTHROPIC_API_KEY")
+
+    max_upload_mb: int = 200
+    questions_per_minute: int = 20
+    session_hours: float = 12
 
     @model_validator(mode="after")
     def _resolve_data_dir(self) -> Self:

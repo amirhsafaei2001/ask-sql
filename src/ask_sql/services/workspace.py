@@ -20,8 +20,15 @@ class QueryOutcome:
 
 
 class Workspace:
-    def __init__(self, path: Path, *, allow_sensitive: bool, limits: Limits | None = None):
-        self.schema: Schema = inspect_database(SQLiteInspector(path))
+    def __init__(
+        self,
+        path: Path,
+        *,
+        allow_sensitive: bool,
+        limits: Limits | None = None,
+        schema: Schema | None = None,
+    ):
+        self.schema: Schema = schema or inspect_database(SQLiteInspector(path))
         policy = AccessPolicy.from_schema(self.schema, allow_sensitive=allow_sensitive)
         self._gate = SQLiteGate(path, policy, limits)
 

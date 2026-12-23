@@ -255,9 +255,12 @@ def _correlations(frame: pd.DataFrame, numbers: list[str]) -> list[Insight]:
 def _constants(frame: pd.DataFrame, numbers: list[str]) -> list[Insight]:
     """A ratio or amount that never varies often points to one systematic cause."""
     found = []
+    groups = [c for c, k in column_kinds(frame).items() if k is Kind.CATEGORY]
+    # Equal totals for every group are suspicious even with few groups.
+    enough = 4 if len(groups) == 1 and frame[groups[0]].is_unique else 8
     for column in numbers:
         values = frame[column].dropna()
-        if len(values) >= 8 and values.nunique() == 1 and values.iloc[0] not in (0, 1):
+        if len(values) >= enough and values.nunique() == 1 and values.iloc[0] not in (0, 1):
             found.append(
                 Insight(
                     "constant",
@@ -266,6 +269,9 @@ def _constants(frame: pd.DataFrame, numbers: list[str]) -> list[Insight]:
                     f"هر {fa_number(len(values))} ردیف مقدار {fa_number(values.iloc[0])} دارد؛ "
                     "چنین نظمی معمولاً یک علت مشترک دارد.",
                     {"column": column, "value": float(values.iloc[0]), "n": len(values)},
+                    "اگر انتظار تفاوت دارید، پیوند جدول‌ها در SQL را بررسی کنید."
+                    if enough == 4
+                    else None,
                 )
             )
     return found

@@ -9,6 +9,8 @@ description = "Universal AI-powered SQL data analyst"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=1,<2",
+    "httpx2>=2",
     "mcp>=2.4,<3",
     "pandas>=2.2",
     "plotly>=6",
