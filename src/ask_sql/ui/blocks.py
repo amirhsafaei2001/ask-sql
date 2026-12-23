@@ -102,4 +102,8 @@ def source(answer: ChatAnswer) -> str:
     parts.append(f"{seconds} ثانیه")
     if answer.attempts > 1:
         parts.append("با یک بار اصلاح خودکار")
-    return f'<p class="source">{"، ".join(parts)}</p>'
+    line = f'<p class="source">{"، ".join(parts)}</p>'
+    if answer.outcome and (answer.model or "").startswith("ollama/"):
+        # In the acceptance test the small local model was often wrong without any sign of it.
+        line += notes(["مدل محلی زیاد اشتباه می‌کند؛ پیش از استفاده، SQL را بررسی کنید."])
+    return line

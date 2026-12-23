@@ -11,6 +11,7 @@ from .schema import Column, Relationship, Role, Schema
 
 MAX_NAME = 128
 MAX_VALUE = 60
+MAX_LABELS = 20  # names of clinics or products, so a question can be matched to them
 
 
 def _text(value: object, limit: int) -> str:
@@ -39,7 +40,8 @@ def _column(column: Column) -> str:
         parts.append("sensitive")
     elif column.profile:
         profile = column.profile
-        if column.role is Role.CATEGORY:
+        few_names = column.role is Role.LABEL and 0 < len(profile.values) <= MAX_LABELS
+        if column.role is Role.CATEGORY or few_names:
             values = ", ".join(_text(v, MAX_VALUE) for v in profile.values)
             parts.append(f"values=[{values}]")
         elif column.role in (Role.TIME, Role.MEASURE) and column.format != "numeric_text":

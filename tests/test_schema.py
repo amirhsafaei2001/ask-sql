@@ -152,7 +152,7 @@ def test_description_is_complete_and_hides_personal_values(clinic, clinic_db):
     for table, columns in CLINIC_ROLES.items():
         assert f'"{table}"' in text
         assert all(f'"{column}"' in text for column in columns)
-    assert '"no_show"' in text
+    assert '"no_show"' in text and '"درمانگاه سپید"' in text
     with closing(sqlite3.connect(clinic_db)) as conn:
         for name, phone, born in conn.execute("SELECT full_name, phone, birth_date FROM patients"):
             assert name not in text and phone not in text and born not in text

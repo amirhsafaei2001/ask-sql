@@ -183,6 +183,11 @@ LLAMA_JOIN = """SELECT SUM(services.base_price) AS total, clinics.name FROM clin
                JOIN services v ON v.specialty_id = s.id""",
             "both joined to specialties",
         ),
+        (  # llama3.1:8b in the acceptance test: plausible counts, all wrong
+            """SELECT c.name, count(*) FROM appointments a JOIN clinics c ON a.doctor_id = c.id
+               GROUP BY c.name""",
+            "refers to doctors.id",
+        ),
         (  # llama3.1:8b joined six tables it did not need and got NULL
             """SELECT 100.0 * sum(a.status = 'no_show') / count(a.id) FROM appointments a
                JOIN doctors d ON a.doctor_id = d.id JOIN clinics c ON d.clinic_id = c.id
@@ -202,7 +207,18 @@ def test_correct_queries_are_not_accused(local):
         c["arguments"]["sql"] for c in calls if c["answer"]["ok"] and "sql" in c["arguments"]
     ]
     queries += [preset.sql for preset in PRESETS]
-    assert len(queries) > 25
+    second = Path("reports/step-08-sonnet-trace.jsonl").read_text("utf-8").splitlines()
+    calls = [json.loads(line) for line in second]
+    queries += [
+        c["arguments"]["sql"]
+        for c in calls
+        if c["tool"] == "run_query" and c["arguments"]["database"] == "clinics.db"
+    ]
+    # From the acceptance test: COUNT(*) uses the joined table without naming it.
+    queries.append(
+        "SELECT c.id, count(*) FROM clinics c JOIN doctors d ON d.clinic_id = c.id GROUP BY 1"
+    )
+    assert len(queries) > 40
     assert [q for q in queries if join_problems(q, local.schema)] == []
 
 

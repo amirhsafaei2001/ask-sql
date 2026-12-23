@@ -42,7 +42,8 @@ SQL rules:
 - Compare text with the exact values listed below; do not translate them.
 - Aggregate instead of returning raw rows, unless the user asks for a list.
 - For "over time", group by month: strftime('%Y-%m', column) for ISO dates.
-- Never average or sum identifiers. Multiply by 100.0 for percentages.
+- Never average or sum identifiers.
+- Multiply by 100.0 only when the user asks for a percentage or a rate.
 - Give result columns short, clear names in the user's language, in double quotes.
 {cloud_rule}
 {schema}

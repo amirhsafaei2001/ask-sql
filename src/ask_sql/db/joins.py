@@ -1,10 +1,11 @@
 """Detect joins that multiply rows and so make totals wrong without any error.
 
-Three patterns, all common in SQL written by models:
+Four patterns, all common in SQL written by models:
 - two tables joined on columns that are unique in neither (doctors and services that share a
   specialty);
 - two child tables joined to the same parent and then summed (payments and line items of one
   appointment);
+- a foreign key compared with the key of the wrong table (doctor_id = clinics.id);
 - a table joined but never used, which silently drops or repeats rows.
 """
 
@@ -56,6 +57,10 @@ def _scope_problems(scope: Scope, schema: Schema) -> list[str]:
         for r in schema.relationships
         for a, b in zip(r.columns, r.ref_columns, strict=True)
     }
+    targets = defaultdict(set)
+    for r in schema.relationships:
+        for a, b in zip(r.columns, r.ref_columns, strict=True):
+            targets[r.table.lower(), a.lower()].add((r.ref_table.lower(), b.lower()))
     problems, children = [], defaultdict(set)
     for equality in scope.find_all(exp.EQ):
         left, right = equality.left, equality.right
@@ -67,6 +72,9 @@ def _scope_problems(scope: Scope, schema: Schema) -> list[str]:
         (a, a_col), (b, b_col) = sides
         a_unique, b_unique = unique(sources[a], a_col), unique(sources[b], b_col)
         pair = frozenset({(sources[a].name.lower(), a_col), (sources[b].name.lower(), b_col)})
+        if pair not in linked and (wrong := _wrong_target(pair, targets)):
+            problems.append(wrong)
+            continue
         if a_unique and not b_unique:
             children[a].add(b)
         elif b_unique and not a_unique:
@@ -76,7 +84,8 @@ def _scope_problems(scope: Scope, schema: Schema) -> list[str]:
                 f"{sources[a].name}.{a_col} = {sources[b].name}.{b_col} joins columns that are "
                 "not unique in either table, so rows are multiplied and totals are wrong."
             )
-    if unused := _unused_joins(scope, sources):
+    counted = set().union(*children.values()) if _counts_rows(scope.expression) else set()
+    if unused := _unused_joins(scope, sources, counted):
         problems.append(
             f"{', '.join(unused)} is joined but not used for the answer, which drops or repeats "
             "rows. Remove tables that are not needed."
@@ -92,7 +101,26 @@ def _scope_problems(scope: Scope, schema: Schema) -> list[str]:
     return problems
 
 
-def _unused_joins(scope: Scope, sources: dict) -> list[str]:
+def _wrong_target(pair: frozenset, targets: dict) -> str | None:
+    """A foreign key joined to something other than the key it refers to."""
+    for column in pair:
+        other = next(iter(pair - {column}), column)
+        # Two keys that point at the same parent may be compared with each other.
+        if targets.get(column) and not targets[column] & (targets.get(other) or set()):
+            right = " or ".join(f"{t}.{c}" for t, c in sorted(targets[column]))
+            return (
+                f"{column[0]}.{column[1]} = {other[0]}.{other[1]} compares unrelated keys: "
+                f"{column[0]}.{column[1]} refers to {right}."
+            )
+    return None
+
+
+def _counts_rows(select: exp.Select) -> bool:
+    """COUNT(*) counts the rows of joined child tables without naming them."""
+    return any(isinstance(count.this, exp.Star) for count in select.find_all(exp.Count))
+
+
+def _unused_joins(scope: Scope, sources: dict, counted: set[str]) -> list[str]:
     """Inner-joined tables that no column, filter or other needed table refers to."""
     select = scope.expression
     joins = {
@@ -109,6 +137,7 @@ def _unused_joins(scope: Scope, sources: dict) -> list[str]:
         for column in scope.columns
         if not any(column.find_ancestor(exp.Join) is join for join in joins.values())
     }
+    needed |= counted
     if select.args.get("from_") is not None:
         needed.add(select.args["from_"].this.alias_or_name.lower())
     # A join between two needed tables is needed too: drop unused tables from the ends inwards.

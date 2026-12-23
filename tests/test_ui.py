@@ -78,6 +78,7 @@ def test_question_through_the_model(page):
     assert not app.exception
     text = html_of(app)
     assert "تهران با ۱۲۲۰ بیمار اول است." in text and "ollama/fake" in text
+    assert "SQL را بررسی کنید" in text
     assert app.code[0].value == sql
 
 
