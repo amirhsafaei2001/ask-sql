@@ -14,10 +14,10 @@
 
 ## Install and start
 
-Windows, in PowerShell:
+Windows, in PowerShell or Command Prompt:
 
 ```powershell
-irm https://amirhsafaei2001.github.io/ask-sql/install.ps1 | iex
+powershell -c "irm https://amirhsafaei2001.github.io/ask-sql/install.ps1 | iex"
 ```
 
 macOS and Linux, in a terminal:

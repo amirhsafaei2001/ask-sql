@@ -16,12 +16,12 @@
 
 ## نصب و اجرا
 
-در Windows، داخل PowerShell:
+در Windows، داخل PowerShell یا Command Prompt:
 
 </div>
 
 ```powershell
-irm https://amirhsafaei2001.github.io/ask-sql/install.ps1 | iex
+powershell -c "irm https://amirhsafaei2001.github.io/ask-sql/install.ps1 | iex"
 ```
 
 <div dir="rtl">

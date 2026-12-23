@@ -1,5 +1,5 @@
 # Ask SQL installer for Windows.
-#   irm https://amirhsafaei2001.github.io/ask-sql/install.ps1 | iex
+#   powershell -c "irm https://amirhsafaei2001.github.io/ask-sql/install.ps1 | iex"
 # Installs uv (a Python package manager) if needed, then Ask SQL in its own environment,
 # and starts it. Nothing needs administrator rights. Remove it with: uv tool uninstall ask-sql
 & {
