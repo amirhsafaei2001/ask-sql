@@ -7,6 +7,7 @@ real result, and sentences with unknown numbers are replaced by the computed fin
 import json
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -85,9 +86,12 @@ class ChatEngine:
         self.owner_workspace = owner_workspace or workspace
         self._show_all_rows = share_rows or not (provider and provider.is_cloud)
         self._history: list[tuple[str, dict]] = []
+        self._on_step: Callable[[str], None] = lambda step: None
 
-    def ask(self, text: str) -> ChatAnswer:
+    def ask(self, text: str, on_step: Callable[[str], None] = lambda step: None) -> ChatAnswer:
+        """`on_step` hears "plan", "repair", "run" and "explain" as the work moves on."""
         started = time.monotonic()
+        self._on_step = on_step
         text = text.strip()
         if not text:
             answer = ChatAnswer("refused", REFUSALS[Reason.EMPTY])
@@ -146,6 +150,7 @@ class ChatEngine:
         messages.append(Message("user", question))
 
         for attempt in (1, 2):
+            self._on_step("plan" if attempt == 1 else "repair")
             try:
                 plan = self.provider.complete(system, messages, prompts.PLAN_SCHEMA, stop=";")
             except UnusableAnswer as error:
@@ -176,6 +181,7 @@ class ChatEngine:
                     Message("user", self._join_request(sql, suspicious)),
                 ]
                 continue
+            self._on_step("run")
             try:
                 outcome = self.workspace.query(sql)
                 break
@@ -239,6 +245,7 @@ class ChatEngine:
         request = prompts.report_request(
             question, frame, outcome.analysis, show_rows=show_rows, limit=limit
         )
+        self._on_step("explain")
         try:
             report = self.provider.complete(
                 prompts.reporter_prompt(prompts.language_of(question)),

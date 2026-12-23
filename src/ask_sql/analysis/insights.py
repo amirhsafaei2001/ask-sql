@@ -143,7 +143,8 @@ def _anomalies(times, values, number, name) -> list[Insight]:
         found.append(
             Insight(
                 "anomaly",
-                min(1.0, 0.7 + abs(residual[i]) / spread / 100),
+                # The first or last period is often just incomplete.
+                0.45 if i in (0, n - 1) else min(1.0, 0.7 + abs(residual[i]) / spread / 100),
                 f"{word}{amount} {isolate(number)}{_of(name)} در {when}",
                 f"مقدار {fa_number(values[i])} ثبت شده؛ دوره‌های مجاور حدود "
                 f"{fa_number(expected[i])} بوده‌اند.",

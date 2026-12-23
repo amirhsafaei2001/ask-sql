@@ -36,10 +36,11 @@ class Theme:
     ramp: tuple[str, str]  # low and high end of the heatmap
 
 
+# Validated for colour-blind readers in this order; scatter charts use the first three.
 LIGHT = Theme(
-    *("#ffffff", "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#c2c2c2", "#dc3c3d"),
-    ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"),
-    ("#cce3fd", "#0e3d7e"),
+    *("#ffffff", "#17212b", "#55626f", "#e3e8ed", "#c3ccd5", "#c3ccd5", "#b3263a"),
+    ("#008f8f", "#e0702a", "#4f5fc9", "#d69a00", "#d9608f", "#2f8a3c", "#8a4fc0", "#c93a3a"),
+    ("#d8ecec", "#00474a"),
 )
 DARK = Theme(
     *("#191919", "#efefef", "#9c9c9c", "#303030", "#474747", "#5a5a5a", "#dc3c3d"),
@@ -75,7 +76,7 @@ def render(
     figure.update_layout(
         title={
             "text": f"<b>{_safe(spec.title)}</b>",
-            **{"x": 1, "xanchor": "right", "xref": "paper"},
+            **{"x": 1, "xanchor": "right", "xref": "container", "pad": {"r": 24}},
             "font": {"size": 16, "color": theme.ink},
         },
         font={"family": FONT, "size": 12, "color": theme.muted},
@@ -116,7 +117,7 @@ def _margins(left: list[str], right: list[str] = ()) -> dict:
     """Room for the labels on each side, estimated from their length."""
 
     def room(names):
-        return 24 + round(7.5 * max((len(n) for n in names), default=0))
+        return 20 + round(6.8 * max((len(n) for n in names), default=0))
 
     return {"l": room(left), "r": room(right), "t": 72, "b": 56}
 

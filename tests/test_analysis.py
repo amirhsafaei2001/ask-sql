@@ -199,6 +199,13 @@ def test_usual_value_beside_unusual_ones_is_not_an_anomaly():
     assert not [i for i in found if i.kind == "anomaly" and i.facts["value"] == 0]
 
 
+def test_incomplete_edge_period_is_a_weak_finding():
+    counts = [16, *[30, 31, 30, 29, 31, 30, 31, 30] * 2, 10]
+    frame = pd.DataFrame({"m": MONTHS[: len(counts)], "n": counts})
+    edges = [i for i in analyze(frame).insights if i.kind == "anomaly"]
+    assert edges and all(i.score < 0.6 and i.caution for i in edges)
+
+
 def test_only_the_first_measure_is_ranked():
     frame = pd.DataFrame({"g": list("abcd"), "n": [9, 5, 3, 1], "ratio": [1, 2, 3, 4]})
     assert [i.facts["column"] for i in analyze(frame).insights if i.kind == "ranking"] == ["n"]
