@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = Field(None, validation_alias="ANTHROPIC_API_KEY")
 
     max_upload_mb: int = 200
+    # "auto" follows the time zone and language of each visitor's browser.
+    language: Literal["auto", "fa", "en"] = "auto"
     questions_per_minute: int = 20
     session_hours: float = 12
 
@@ -43,6 +45,10 @@ class Settings(BaseSettings):
     @property
     def sample_db_path(self) -> Path:
         return self.data_dir / "clinics.db"
+
+    @property
+    def sample_db_path_en(self) -> Path:
+        return self.data_dir / "clinics-en.db"
 
 
 def load_settings() -> Settings:

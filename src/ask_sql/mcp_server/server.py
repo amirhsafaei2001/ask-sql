@@ -25,6 +25,7 @@ from ask_sql.db.sqlite import quote
 from ask_sql.security import QueryFailed, QueryRejected, RedactingFormatter, redact
 from ask_sql.security.aggregation import is_aggregated
 from ask_sql.services import DatabaseCatalog, QueryOutcome, UnknownDatabase, Workspace
+from ask_sql.text import language_of, use_language
 
 SHARED_ROWS = 200
 SAMPLE_ROWS = 5
@@ -88,6 +89,8 @@ def create_server(settings: Settings) -> MCPServer:
     @tool()
     def run_query(database: str, sql: str) -> dict:
         """Run one SELECT. Returns the result with computed insights and suggested charts."""
+        # Findings follow the language the query is written for, seen in its column names.
+        use_language(language_of(sql))
         workspace = catalog.open(database)
         outcome = workspace.query(sql)
         report = _report(outcome, share_rows or is_aggregated(sql, "sqlite"))
@@ -98,6 +101,7 @@ def create_server(settings: Settings) -> MCPServer:
     @tool(ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True))
     def create_chart(database: str, sql: str, chart: ChartSpec) -> dict:
         """Check a chart against the query's real result and draw it to a local HTML file."""
+        use_language(language_of(sql + chart.title))
         outcome = catalog.open(database).query(sql)
         problems = check_spec(chart, outcome.frame)
         if outcome.result.truncated:

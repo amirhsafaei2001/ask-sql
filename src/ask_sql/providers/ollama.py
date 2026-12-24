@@ -4,6 +4,8 @@ import json
 
 import httpx2
 
+from ask_sql.text import tr
+
 from .base import Message, ProviderError, UnusableAnswer
 
 
@@ -39,17 +41,33 @@ class OllamaProvider:
             reply = response.json()
             answer = self._parse(reply["message"]["content"], reply.get("done_reason"), stop)
         except httpx2.ConnectError:
-            raise ProviderError("Ollama در دسترس نیست. برنامهٔ Ollama را اجرا کنید.") from None
+            raise ProviderError(
+                tr(
+                    "Ollama در دسترس نیست. برنامهٔ Ollama را اجرا کنید.",
+                    "Ollama is not reachable. Start the Ollama app.",
+                )
+            ) from None
         except httpx2.TimeoutException:
-            raise ProviderError("پاسخ مدل محلی بیش از حد طول کشید.") from None
+            raise ProviderError(
+                tr("پاسخ مدل محلی بیش از حد طول کشید.", "The local model took too long to answer.")
+            ) from None
         except httpx2.HTTPStatusError as error:
             if error.response.status_code == 404:
-                raise ProviderError(f"مدل {self.model} در Ollama نصب نیست.") from None
-            raise ProviderError("Ollama خطا برگرداند.") from None
+                raise ProviderError(
+                    tr(
+                        f"مدل {self.model} در Ollama نصب نیست.",
+                        f"The model {self.model} is not installed in Ollama.",
+                    )
+                ) from None
+            raise ProviderError(tr("Ollama خطا برگرداند.", "Ollama returned an error.")) from None
         except (httpx2.HTTPError, ValueError, KeyError, TypeError):
-            raise UnusableAnswer("مدل محلی پاسخ قابل‌استفاده‌ای نداد.") from None
+            raise UnusableAnswer(
+                tr("مدل محلی پاسخ قابل‌استفاده‌ای نداد.", "The local model gave no usable answer.")
+            ) from None
         if not isinstance(answer, dict):
-            raise UnusableAnswer("مدل محلی پاسخ قابل‌استفاده‌ای نداد.")
+            raise UnusableAnswer(
+                tr("مدل محلی پاسخ قابل‌استفاده‌ای نداد.", "The local model gave no usable answer.")
+            )
         return answer
 
     @staticmethod

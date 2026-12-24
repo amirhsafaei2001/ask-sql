@@ -26,7 +26,7 @@ from ask_sql.security.aggregation import is_aggregated
 from ask_sql.security.validator import validate_select
 from ask_sql.services.explorer import Exploration, Explorer, Finding, Target
 from ask_sql.services.workspace import QueryOutcome, Workspace
-from ask_sql.text import fa_number, isolate
+from ask_sql.text import count_of, format_number, isolate, tr
 
 from . import prompts
 from .intent import Search, search_kind
@@ -45,15 +45,42 @@ REPAIRABLE = {
     *(Reason.FORBIDDEN_DATA, Reason.FORBIDDEN_FUNCTION),
 }
 REFUSALS = {
-    Reason.NOT_SELECT: "این ابزار فقط داده را می‌خواند؛ تغییر یا حذف داده ممکن نیست.",
-    Reason.FORBIDDEN_ACTION: "این عملیات مجاز نیست؛ فقط خواندن داده ممکن است.",
-    Reason.MULTIPLE_STATEMENTS: "در هر بار فقط یک دستور SELECT اجرا می‌شود.",
-    Reason.FORBIDDEN_DATA: "این پرسش به داده‌ای نیاز دارد که دسترسی به آن بسته است.",
-    Reason.FORBIDDEN_FUNCTION: "در این SQL تابعی هست که اجازهٔ اجرا ندارد.",
-    Reason.SYNTAX: "این متن SQL معتبری نیست.",
-    Reason.EMPTY: "سؤال یا SQL خالی است.",
-    Reason.TOO_LONG: "این SQL بیش از حد طولانی است.",
-    Reason.PARAMETERS: "پارامتر در SQL پشتیبانی نمی‌شود.",
+    Reason.NOT_SELECT: (
+        "این ابزار فقط داده را می‌خواند؛ تغییر یا حذف داده ممکن نیست.",
+        "This tool only reads data; changing or deleting data is not possible.",
+    ),
+    Reason.FORBIDDEN_ACTION: (
+        "این عملیات مجاز نیست؛ فقط خواندن داده ممکن است.",
+        "This operation is not allowed; data can only be read.",
+    ),
+    Reason.MULTIPLE_STATEMENTS: (
+        "در هر بار فقط یک دستور SELECT اجرا می‌شود.",
+        "Only one SELECT statement can run at a time.",
+    ),
+    Reason.FORBIDDEN_DATA: (
+        "این پرسش به داده‌ای نیاز دارد که دسترسی به آن بسته است.",
+        "This question needs data that access is closed to.",
+    ),
+    Reason.FORBIDDEN_FUNCTION: (
+        "در این SQL تابعی هست که اجازهٔ اجرا ندارد.",
+        "This SQL uses a function that is not allowed.",
+    ),
+    Reason.SYNTAX: (
+        "این متن SQL معتبری نیست.",
+        "This is not valid SQL.",
+    ),
+    Reason.EMPTY: (
+        "سؤال یا SQL خالی است.",
+        "The question or SQL is empty.",
+    ),
+    Reason.TOO_LONG: (
+        "این SQL بیش از حد طولانی است.",
+        "This SQL is too long.",
+    ),
+    Reason.PARAMETERS: (
+        "پارامتر در SQL پشتیبانی نمی‌شود.",
+        "Parameters in SQL are not supported.",
+    ),
 }
 
 
@@ -98,14 +125,18 @@ class ChatEngine:
         self._on_step = on_step
         text = text.strip()
         if not text:
-            answer = ChatAnswer("refused", REFUSALS[Reason.EMPTY])
+            answer = ChatAnswer("refused", tr(*REFUSALS[Reason.EMPTY]))
         elif self._is_sql(text):
             answer = self.run_sql(text)
         elif search := search_kind(text, self.workspace.schema):
             answer = self._search(search, text)
         elif self.provider is None:
             answer = ChatAnswer(
-                "failed", "برای پرسش به زبان طبیعی یک مدل انتخاب کنید، یا SQL بنویسید."
+                "failed",
+                tr(
+                    "برای پرسش به زبان طبیعی یک مدل انتخاب کنید، یا SQL بنویسید.",
+                    "Choose a model to ask in plain language, or write SQL.",
+                ),
             )
         else:
             answer = self._ask_model(text)
@@ -142,7 +173,10 @@ class ChatEngine:
         if target is None:
             return ChatAnswer(
                 "message",
-                "نتوانستم تشخیص دهم سؤال دربارهٔ کدام ستون است؛ نام آن را دقیق‌تر بنویسید.",
+                tr(
+                    "نتوانستم تشخیص دهم سؤال دربارهٔ کدام ستون است؛ نام آن را دقیق‌تر بنویسید.",
+                    "I could not tell which column the question is about; name it more exactly.",
+                ),
             )
         self._on_step("explore")
         if other and other.table == target.table and other.column != target.column:
@@ -194,7 +228,12 @@ class ChatEngine:
         if self.provider is None:
             if names == ("table",):
                 return [None]
-            raise ProviderError("برای این پرسش یک مدل انتخاب کنید تا ستون موردنظر تشخیص داده شود.")
+            raise ProviderError(
+                tr(
+                    "برای این پرسش یک مدل انتخاب کنید تا ستون موردنظر تشخیص داده شود.",
+                    "Choose a model for this question, to work out which column it means.",
+                )
+            )
         self._on_step("choose")
         request = json.dumps({"question": question, "options": options}, ensure_ascii=False)
         reply = self.provider.complete(
@@ -208,11 +247,14 @@ class ChatEngine:
         """The user's own SQL. No model sees it or its result."""
         warning = None
         if problems := join_problems(sql, self.owner_workspace.schema):
-            warning = "پیوند جدول‌ها در این SQL ممکن است ردیف‌ها را تکرار کند؛ جمع‌ها را بررسی کنید."
+            warning = tr(
+                "پیوند جدول‌ها در این SQL ممکن است ردیف‌ها را تکرار کند؛ جمع‌ها را بررسی کنید.",
+                "The joins in this SQL may repeat rows; check the totals.",
+            )
         try:
             outcome = self.owner_workspace.query(sql)
         except QueryRejected as error:
-            return ChatAnswer("refused", REFUSALS[error.reason], sql, detail=str(error))
+            return ChatAnswer("refused", tr(*REFUSALS[error.reason]), sql, detail=str(error))
         except QueryFailed as error:
             return ChatAnswer("failed", _failure_text(error), sql, detail=str(error))
         return ChatAnswer(
@@ -269,7 +311,11 @@ class ChatEngine:
                 self._history.append((question, {"action": "reply", "sql": "", "message": message}))
                 return ChatAnswer(
                     "message",
-                    message or "مدل نتوانست این پرسش را به کوئری تبدیل کند؛ آن را دقیق‌تر بنویسید.",
+                    message
+                    or tr(
+                        "مدل نتوانست این پرسش را به کوئری تبدیل کند؛ آن را دقیق‌تر بنویسید.",
+                        "The model could not turn this question into a query; be more specific.",
+                    ),
                     attempts=attempt,
                 )
             sql = label_groups(
@@ -291,7 +337,7 @@ class ChatEngine:
                 if attempt == 2 or (rejected and error.reason not in REPAIRABLE):
                     return ChatAnswer(
                         "refused" if rejected else "failed",
-                        REFUSALS[error.reason] if rejected else _failure_text(error),
+                        tr(*REFUSALS[error.reason]) if rejected else _failure_text(error),
                         sql,
                         detail=str(error),
                         attempts=attempt,
@@ -304,8 +350,10 @@ class ChatEngine:
         self._history.append((question, {"action": "query", "sql": sql, "message": ""}))
         answer = ChatAnswer("result", computed_text(outcome), sql, outcome, attempts=attempt)
         if suspicious:
-            answer.warning = (
-                "پیوند جدول‌ها در این SQL مشکوک است و عددها احتمالاً نادرست‌اند؛ به آن‌ها تکیه نکنید."
+            answer.warning = tr(
+                "پیوند جدول‌ها در این SQL مشکوک است و عددها احتمالاً نادرست‌اند؛ به آن‌ها تکیه نکنید.",
+                "The joins in this SQL look wrong and the numbers are probably incorrect; do "
+                "not rely on them.",
             )
             answer.detail = " ".join(suspicious)
         self._explain(question, answer)
@@ -354,12 +402,23 @@ class ChatEngine:
                 prompts.report_schema(frame),
             )
         except ProviderError as error:
-            answer.notes.append(f"توضیح مدل دریافت نشد ({error}) و یافته‌های محاسبه‌شده آمده است.")
+            answer.notes.append(
+                tr(
+                    f"توضیح مدل دریافت نشد ({error}) و یافته‌های محاسبه‌شده آمده است.",
+                    f"The model gave no explanation ({error}), so the computed findings are shown.",
+                )
+            )
             return
 
         text = str(report.get("answer") or "").strip()
         if problem := problem_with(text, question, frame, outcome.analysis):
-            answer.notes.append(f"توضیح مدل {problem}؛ یافته‌های محاسبه‌شده جای آن آمده است.")
+            answer.notes.append(
+                tr(
+                    f"توضیح مدل {problem}؛ یافته‌های محاسبه‌شده جای آن آمده است.",
+                    f"The model's explanation {problem}, so the computed findings are shown "
+                    "instead.",
+                )
+            )
         else:
             answer.text = text
         chart, problem = model_chart(report, frame)
@@ -367,7 +426,10 @@ class ChatEngine:
             answer.chart, answer.chart_from_model = chart, True
         elif problem and answer.chart:
             answer.notes.append(
-                "این مدل نمودار مناسبی پیشنهاد نداد؛ نمودار بر اساس نوع داده انتخاب شد."
+                tr(
+                    "این مدل نمودار مناسبی پیشنهاد نداد؛ نمودار بر اساس نوع داده انتخاب شد.",
+                    "The model suggested no suitable chart, so one was chosen by type of data.",
+                )
             )
 
 
@@ -379,7 +441,10 @@ def _describe(
 ) -> ChatAnswer:
     """Say what a search found, and just as clearly what it did not find."""
     findings = exploration.findings
-    searched = f"{fa_number(exploration.queries)} کوئری امن"
+    searched = tr(
+        f"{format_number(exploration.queries)} کوئری امن",
+        count_of(exploration.queries, "safe query", "safe queries"),
+    )
     if kind is Search.DRIVERS:
         weak = [
             isolate(name)
@@ -387,23 +452,53 @@ def _describe(
             if name not in {f.insight.facts["factor"] for f in findings}
         ]
         if findings:
-            count = "یک عامل" if len(findings) == 1 else f"{fa_number(len(findings))} عامل"
-            text = f"از میان {fa_number(len(exploration.tested))} عامل بررسی‌شده، {count} با "
-            text += f"{isolate(target.name)} ارتباط روشن دارد."
+            count = "یک عامل" if len(findings) == 1 else f"{format_number(len(findings))} عامل"
+            text = tr(
+                f"از میان {format_number(len(exploration.tested))} عامل بررسی‌شده، {count} با "
+                f"{isolate(target.name)} ارتباط روشن دارد.",
+                f"Of {count_of(len(exploration.tested), 'factor')} tested, {len(findings)} "
+                f"clearly {'goes' if len(findings) == 1 else 'go'} with {isolate(target.name)}.",
+            )
         else:
-            text = f"هیچ عاملی ارتباط روشنی با {isolate(target.name)} نداشت."
+            text = tr(
+                f"هیچ عاملی ارتباط روشنی با {isolate(target.name)} نداشت.",
+                f"No factor clearly goes with {isolate(target.name)}.",
+            )
         if weak:
-            text += f" این‌ها اثر محسوسی نداشتند: {'، '.join(weak[:8])}."
+            text += tr(
+                f" این‌ها اثر محسوسی نداشتند: {'، '.join(weak[:8])}.",
+                f" These had no noticeable effect: {', '.join(weak[:8])}.",
+            )
     elif kind is Search.RELATION:
-        pair = f"{isolate(other.name)} و {isolate(target.name)}"
-        text = f"بین {pair} ارتباط روشنی هست." if findings else f"بین {pair} ارتباط روشنی دیده نشد."
+        pair = tr(
+            f"{isolate(other.name)} و {isolate(target.name)}",
+            f"{isolate(other.name)} and {isolate(target.name)}",
+        )
+        text = (
+            tr(f"بین {pair} ارتباط روشنی هست.", f"There is a clear link between {pair}.")
+            if findings
+            else tr(
+                f"بین {pair} ارتباط روشنی دیده نشد.", f"No clear link between {pair} was found."
+            )
+        )
     elif findings:
-        text = f"با {searched}، {fa_number(len(findings))} یافتهٔ مهم پیدا شد."
+        text = tr(
+            f"با {searched}، {format_number(len(findings))} یافتهٔ مهم پیدا شد.",
+            f"{searched} turned up {count_of(len(findings), 'notable finding')}.",
+        )
     else:
-        text = f"با {searched} الگوی روشنی پیدا نشد؛ این داده‌ها تغییر ناگهانی یا رابطهٔ قوی ندارند."
+        text = tr(
+            f"با {searched} الگوی روشنی پیدا نشد؛ این داده‌ها تغییر ناگهانی یا رابطهٔ قوی ندارند.",
+            f"{searched} found no clear pattern: this data has no sudden change or strong link.",
+        )
     notes = []
     if not exploration.complete:
-        notes.append("جست‌وجو به سقف زمان یا تعداد کوئری رسید و کامل نشد.")
+        notes.append(
+            tr(
+                "جست‌وجو به سقف زمان یا تعداد کوئری رسید و کامل نشد.",
+                "The search reached its time or query limit and is not complete.",
+            )
+        )
     return ChatAnswer("explored", text, findings=findings, notes=notes)
 
 
@@ -431,18 +526,24 @@ def computed_text(outcome: QueryOutcome) -> str:
     """An answer without a model, from the result itself."""
     frame = outcome.frame
     if frame.empty:
-        return "هیچ ردیفی با این شرایط پیدا نشد."
+        return tr("هیچ ردیفی با این شرایط پیدا نشد.", "No rows match these conditions.")
     if frame.size == 1:
         value = frame.iat[0, 0]
         if pd.isna(value):
-            return "با این شرایط مقداری برای محاسبه وجود ندارد."
-        shown = fa_number(float(value)) if is_number(value) else isolate(value)
+            return tr(
+                "با این شرایط مقداری برای محاسبه وجود ندارد.",
+                "There is no value to calculate under these conditions.",
+            )
+        shown = format_number(float(value)) if is_number(value) else isolate(value)
         return f"{isolate(frame.columns[0])}: {shown}"
     if outcome.analysis.insights:
         top = outcome.analysis.insights[0]
         return f"{top.title}. {top.detail}"
-    more = " یا بیشتر" if outcome.result.truncated else ""
-    return f"نتیجه {fa_number(len(frame))} ردیف{more} دارد."
+    cut = outcome.result.truncated
+    return tr(
+        f"نتیجه {format_number(len(frame))} ردیف{' یا بیشتر' if cut else ''} دارد.",
+        f"The result has {count_of(len(frame), 'row')}{' or more' if cut else ''}.",
+    )
 
 
 def to_dialect(sql: str, dialect: str) -> str:
@@ -507,5 +608,8 @@ def _name_of(key: exp.Column, select: exp.Select, schema: Schema) -> exp.Column 
 
 def _failure_text(error: QueryFailed) -> str:
     if error.timed_out:
-        return "اجرای کوئری بیش از حد طول کشید و متوقف شد؛ بازه یا جزئیات را محدود کنید."
-    return "دیتابیس نتوانست این کوئری را اجرا کند."
+        return tr(
+            "اجرای کوئری بیش از حد طول کشید و متوقف شد؛ بازه یا جزئیات را محدود کنید.",
+            "The query took too long and was stopped; narrow the range or the detail.",
+        )
+    return tr("دیتابیس نتوانست این کوئری را اجرا کند.", "The database could not run this query.")

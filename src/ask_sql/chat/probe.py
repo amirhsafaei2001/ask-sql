@@ -7,6 +7,7 @@ import pandas as pd
 from ask_sql.analysis import analyze
 from ask_sql.charts import ChartType
 from ask_sql.providers import Message, ModelProvider, ProviderError
+from ask_sql.text import tr
 
 from . import prompts
 from .engine import model_chart
@@ -45,13 +46,29 @@ def probe_chart_ability(provider: ModelProvider) -> ChartAbility:
                 prompts.report_schema(frame),
             )
         except ProviderError as error:
-            return ChartAbility(False, f"توانایی نمودار این مدل سنجیده نشد: {error}")
+            return ChartAbility(
+                False,
+                tr(
+                    f"توانایی نمودار این مدل سنجیده نشد: {error}",
+                    f"This model's chart ability could not be tested: {error}",
+                ),
+            )
         chart, _ = model_chart(report, frame)
         passed += chart is not None and chart.type is expected
     if passed == len(CASES):
-        return ChartAbility(True, "این مدل می‌تواند نمودار مناسب پیشنهاد دهد.")
+        return ChartAbility(
+            True,
+            tr(
+                "این مدل می‌تواند نمودار مناسب پیشنهاد دهد.",
+                "This model can suggest suitable charts.",
+            ),
+        )
     return ChartAbility(
         False,
-        "این مدل در پیشنهاد نمودار قابل‌اعتماد نیست. نمودارها بر اساس نوع داده و با قاعده "
-        "انتخاب می‌شوند؛ پاسخ، SQL و یافته‌های آماری تغییری نمی‌کنند.",
+        tr(
+            "این مدل در پیشنهاد نمودار قابل‌اعتماد نیست. نمودارها بر اساس نوع داده و با قاعده "
+            "انتخاب می‌شوند؛ پاسخ، SQL و یافته‌های آماری تغییری نمی‌کنند.",
+            "This model is not reliable at suggesting charts. Charts are chosen by rules from the "
+            "type of data instead; answers, SQL and statistical findings are not affected.",
+        ),
     )

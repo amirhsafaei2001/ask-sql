@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from ask_sql.config import load_settings
+from ask_sql.text import PERSIAN
 
 SEED = 1404
 START = date(2024, 1, 1)
@@ -132,6 +133,45 @@ LAST_NAMES = (
     "احمدی کریمی رضایی موسوی جعفری صادقی رحیمی قاسمی نوری شریفی "
     "کاظمی یوسفی اکبری محمدی مرادی زارعی باقری فرهادی"
 ).split()
+
+_ENGLISH = {
+    **{"درمانگاه مهر": "Mehr Clinic", "درمانگاه نسیم": "Nasim Clinic"},
+    **{"درمانگاه سپید": "Sepid Clinic", "درمانگاه آفتاب": "Aftab Clinic"},
+    **{"درمانگاه باران": "Baran Clinic", "درمانگاه توس": "Toos Clinic"},
+    **{"تهران": "Tehran", "اصفهان": "Isfahan", "شیراز": "Shiraz", "رشت": "Rasht"},
+    **{"مشهد": "Mashhad", "داخلی": "Internal medicine", "کودکان": "Pediatrics"},
+    **{"زنان": "Gynecology", "پوست": "Dermatology", "دندان‌پزشکی": "Dentistry"},
+    **{"ارتوپدی": "Orthopedics", "ویزیت داخلی": "Internal medicine visit"},
+    **{"نوار قلب": "ECG", "تزریق سرم": "IV drip", "ویزیت کودکان": "Pediatric visit"},
+    **{"پایش رشد": "Growth check", "واکسیناسیون": "Vaccination"},
+    **{"ویزیت زنان": "Gynecology visit", "سونوگرافی": "Ultrasound"},
+    **{"ویزیت پوست": "Dermatology visit", "لیزر درمانی": "Laser treatment"},
+    **{"کرایوتراپی": "Cryotherapy", "معاینهٔ دندان": "Dental exam"},
+    **{"پرکردن دندان": "Tooth filling", "جرم‌گیری": "Teeth scaling"},
+    **{"ویزیت ارتوپدی": "Orthopedic visit", "رادیوگرافی": "X-ray", "آتل‌بندی": "Splinting"},
+    **{"بیمهٔ همگانی نمونه": "Sample Public Insurance"},
+    **{"بیمهٔ کارکنان نمونه": "Sample Employee Insurance"},
+    **{"بیمهٔ تکمیلی نمونه": "Sample Supplementary Insurance"},
+}
+_LATIN_NAMES = dict(
+    zip(
+        FEMALE_NAMES + MALE_NAMES + LAST_NAMES,
+        "Zahra Maryam Sara Narges Elham Niloufar Fatemeh Leila Shirin Parisa Mahsa Roya "
+        "Ali Reza Mohammad Amir Hossein Kaveh Arash Saeed Mehdi Bahram Nima Pouya "
+        "Ahmadi Karimi Rezaei Mousavi Jafari Sadeghi Rahimi Ghasemi Nouri Sharifi "
+        "Kazemi Yousefi Akbari Mohammadi Moradi Zarei Bagheri Farhadi".split(),
+        strict=True,
+    )
+)
+
+
+def _to_english(value: object) -> object:
+    """The same data with English names; numbers, dates and patterns do not change."""
+    if not isinstance(value, str) or not PERSIAN.search(value):
+        return value
+    if value in _ENGLISH:
+        return _ENGLISH[value]
+    return " ".join(_LATIN_NAMES[word] for word in value.split())
 
 
 def _doctors(rng: random.Random) -> list[tuple]:
@@ -316,7 +356,7 @@ def _is_sample_database(path: Path) -> bool:
         return False
 
 
-def build(path: Path, seed: int = SEED) -> dict[str, int]:
+def build(path: Path, seed: int = SEED, *, language: str = "fa") -> dict[str, int]:
     """Create the database at `path` and return row counts per table.
 
     An existing file is replaced only if this script created it, and only once
@@ -327,6 +367,8 @@ def build(path: Path, seed: int = SEED) -> dict[str, int]:
         raise FileExistsError(f"Refusing to replace a file this script did not create: {path}")
 
     data = _generate(seed)
+    if language == "en":
+        data = {t: [tuple(map(_to_english, row)) for row in rows] for t, rows in data.items()}
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
     partial.unlink(missing_ok=True)
@@ -347,8 +389,9 @@ def build(path: Path, seed: int = SEED) -> dict[str, int]:
 
 
 if __name__ == "__main__":
-    target = load_settings().sample_db_path
-    counts = build(target)
-    print(f"Created {target}")
+    settings = load_settings()
+    build(settings.sample_db_path_en, language="en")
+    counts = build(settings.sample_db_path)
+    print(f"Created {settings.sample_db_path} and {settings.sample_db_path_en.name}")
     for table_name, row_count in counts.items():
         print(f"  {table_name:<22}{row_count:>8,}")

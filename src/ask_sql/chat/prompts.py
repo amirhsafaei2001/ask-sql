@@ -1,16 +1,15 @@
 """Instructions and output schemas for the model."""
 
 import json
-import re
 
 import pandas as pd
 
 from ask_sql.analysis import Analysis, Kind, column_kinds
 from ask_sql.charts import ChartType
 from ask_sql.db import Schema, describe
+from ask_sql.text import PERSIAN
 
 NONE = "(none)"
-PERSIAN = re.compile(r"[\u0600-\u06ff]")
 
 PLAN_SCHEMA = {
     "type": "object",

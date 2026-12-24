@@ -25,9 +25,11 @@ def main() -> None:
     parser.add_argument("--no-browser", action="store_true", help="do not open a browser")
     options = parser.parse_args()
     settings = load_settings()
-    if not settings.sample_db_path.exists():
+    samples = {"fa": settings.sample_db_path, "en": settings.sample_db_path_en}
+    if missing := {name: path for name, path in samples.items() if not path.exists()}:
         print("Creating the sample database ...", flush=True)
-        generate.build(settings.sample_db_path)
+        for language, path in missing.items():
+            generate.build(path, language=language)
 
     port = options.port or free_port(options.host)
     address = f"http://localhost:{port}"

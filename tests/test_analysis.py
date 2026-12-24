@@ -18,7 +18,7 @@ from ask_sql.charts import (
 from ask_sql.db import SQLiteInspector, inspect_database
 from ask_sql.sample_data import generate
 from ask_sql.security import AccessPolicy, SQLiteGate
-from ask_sql.text import fa_number, fa_percent
+from ask_sql.text import format_number, format_percent
 
 MONTHS = pd.date_range("2024-01-01", periods=24, freq="MS")
 CLINIC_3 = generate.CLINICS[generate.OUTAGE_CLINIC_ID - 1][0]
@@ -257,10 +257,10 @@ def test_frame_types():
 
 
 def test_persian_numbers():
-    assert fa_number(3_403_591_000) == "۳٫۴ میلیارد"
-    assert fa_number(1284) == "۱٬۲۸۴" and fa_number(1_013_250_000) == "۱٫۰۱ میلیارد"
-    assert fa_number(6.97) == "۶٫۹۷" and fa_number(-0.123) == "\u200e−۰٫۱۲"
-    assert fa_percent(0.774) == "۷۷٪" and fa_number(float("nan")) == "—"
+    assert format_number(3_403_591_000) == "۳٫۴ میلیارد"
+    assert format_number(1284) == "۱٬۲۸۴" and format_number(1_013_250_000) == "۱٫۰۱ میلیارد"
+    assert format_number(6.97) == "۶٫۹۷" and format_number(-0.123) == "\u200e−۰٫۱۲"
+    assert format_percent(0.774) == "۷۷٪" and format_number(float("nan")) == "—"
 
 
 # Charts

@@ -21,6 +21,8 @@ export ASK_SQL_DATA_DIR=/var/lib/ask-sql
 ask-sql --host 127.0.0.1 --port 8501 --no-browser
 ```
 
+زبان رابط برای هر بازدیدکننده از منطقهٔ زمانی و مرورگر او تعیین می‌شود؛ با `ASK_SQL_LANGUAGE=fa` یا `en` ثابت می‌ماند.
+
 حالت Production بدون `ASK_SQL_DATA_DIR` شروع نمی‌شود و فایل `.env` را نمی‌خواند.
 
 ## پیش از بازکردن روی اینترنت

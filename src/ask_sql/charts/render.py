@@ -13,7 +13,7 @@ from pandas.api import types
 
 from ask_sql.analysis.frame import is_monthly
 from ask_sql.analysis.insights import Insight
-from ask_sql.text import fa_number, fa_period, rtl
+from ask_sql.text import current_language, format_number, format_period, rtl, tr
 
 from .spec import ChartSpec, ChartType, check_spec
 
@@ -73,10 +73,16 @@ def render(
             _histogram(figure, spec, data, theme)
         case ChartType.HEATMAP:
             _heatmap(figure, spec, data, theme)
+    start = (
+        {"x": 0, "xanchor": "left", "pad": {"l": 24}}
+        if current_language() == "en"
+        else {"x": 1, "xanchor": "right", "pad": {"r": 24}}
+    )
     figure.update_layout(
         title={
             "text": f"<b>{_label(spec.title)}</b>",
-            **{"x": 1, "xanchor": "right", "xref": "container", "pad": {"r": 24}},
+            **start,
+            "xref": "container",
             "font": {"size": 16, "color": theme.ink},
         },
         font={"family": FONT, "size": 12, "color": theme.muted},
@@ -103,14 +109,15 @@ def _label(text: str) -> str:
 def _names(values: pd.Series) -> list[str]:
     if types.is_datetime64_any_dtype(values):
         monthly = is_monthly(values)
-        return [fa_period(v, monthly=monthly) for v in values]
+        return [format_period(v, monthly=monthly) for v in values]
     if types.is_numeric_dtype(values):
         return [_number(v) for v in values]
     return [_safe(v) for v in values]
 
 
 def _number(value: float, digits: int | None = None) -> str:
-    return rtl(fa_number(value, digits))
+    text = format_number(value, digits)
+    return text if current_language() == "en" else rtl(text)
 
 
 def _short(names: list[str]) -> list[str]:
@@ -238,7 +245,7 @@ def _line(figure, spec, data, theme, insights) -> None:
         )
     if emphasise:
         figure.add_annotation(
-            text=rtl("خطوط خاکستری: بقیهٔ گروه‌ها"),
+            text=_label(tr("خطوط خاکستری: بقیهٔ گروه‌ها", "Grey lines: the other groups")),
             **{"xref": "paper", "yref": "paper", "x": 1, "y": 1.02, "showarrow": False},
             **{"xanchor": "right", "yanchor": "bottom", "font": {"color": theme.muted}},
         )
@@ -336,19 +343,24 @@ def _histogram(figure, spec, data, theme) -> None:
     values = data[spec.x].to_numpy(float)
     edges = np.array(_ticks(values.min(), values.max(), count=20))
     counts, edges = np.histogram(values, edges)
-    ranges = [f"{_number(a, 2)} تا {_number(b, 2)}" for a, b in zip(edges, edges[1:], strict=False)]
+    ranges = [
+        f"{_number(a, 2)} {tr('تا', 'to')} {_number(b, 2)}"
+        for a, b in zip(edges, edges[1:], strict=False)
+    ]
     figure.add_bar(
         x=(edges[:-1] + edges[1:]) / 2,
         y=counts,
         width=np.diff(edges) * 0.94,
         marker={"color": theme.series[0], "cornerradius": 4},
         customdata=list(zip(ranges, [_number(c) for c in counts], strict=True)),
-        hovertemplate="%{customdata[0]}<br>تعداد: %{customdata[1]}<extra></extra>",
+        hovertemplate="%{customdata[0]}<br>"
+        + tr("تعداد", "Count")
+        + ": %{customdata[1]}<extra></extra>",
     )
     axis = _value_axis(data[spec.x], spec.x_label or spec.x, theme, zero=False)
     axis |= {"range": [edges[0], edges[-1]], "showgrid": False}
     heights = _value_axis(pd.Series(counts), "", theme, zero=True)
-    _measure_name(figure, "تعداد ردیف")
+    _measure_name(figure, tr("تعداد ردیف", "Number of rows"))
     figure.update_layout(
         height=380,
         margin=_margins(heights["ticktext"]),
@@ -372,6 +384,8 @@ def _heatmap(figure, spec, data, theme) -> None:
         for r, line in zip(rows, table.to_numpy(float), strict=True)
     ]
     shown = range(0, len(columns), max(1, math.ceil(len(columns) / 7)))
+    # Row names go on the side where reading starts, the colour scale on the other.
+    english = current_language() == "en"
     figure.add_heatmap(
         z=table.to_numpy(float),
         x=list(range(len(columns))),
@@ -380,15 +394,18 @@ def _heatmap(figure, spec, data, theme) -> None:
         **{"xgap": 2, "ygap": 2, "text": hover, "hovertemplate": "%{text}<extra></extra>"},
         colorbar={
             **{"tickvals": ticks, "ticktext": [_number(t) for t in ticks]},
-            **{"thickness": 10, "outlinewidth": 0, "x": -0.02, "xanchor": "right"},
+            **{"thickness": 10, "outlinewidth": 0},
+            **({"x": 1.02, "xanchor": "left"} if english else {"x": -0.02, "xanchor": "right"}),
         },
     )
     labels = _short(rows)
-    margins = _margins([_number(t) for t in ticks], labels)
+    scale = [_number(t) for t in ticks]
+    margins = _margins(labels, scale) if english else _margins(scale, labels)
+    side = "r" if english else "l"
     _measure_name(figure, spec.y_label or spec.y)
     figure.update_layout(
         height=170 + 38 * len(rows),
-        margin=margins | {"l": margins["l"] + 24},
+        margin=margins | {side: margins[side] + 24},
         xaxis={
             "title": {"text": _label(spec.x_label or spec.x)},
             **{"tickvals": list(shown), "ticktext": [columns[i] for i in shown]},
@@ -397,6 +414,7 @@ def _heatmap(figure, spec, data, theme) -> None:
         },
         yaxis={
             **{"tickvals": list(range(len(rows))), "ticktext": [f" {r} " for r in labels]},
-            **{"side": "right", "showgrid": False, "tickfont": {"color": theme.ink, "size": 13}},
+            **{"side": "left" if english else "right", "showgrid": False},
+            "tickfont": {"color": theme.ink, "size": 13},
         },
     )

@@ -33,6 +33,7 @@ def page(clinic_db, tmp_path, monkeypatch):
     st.cache_resource.clear()
     shutil.copy(clinic_db, tmp_path / "clinics.db")
     monkeypatch.setenv("ASK_SQL_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ASK_SQL_LANGUAGE", "fa")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setattr("ask_sql.providers.create_provider", lambda name, settings: FakeModel())
     yield AppTest.from_file(APP, default_timeout=60)

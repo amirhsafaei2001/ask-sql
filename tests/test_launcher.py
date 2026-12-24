@@ -29,6 +29,7 @@ def started(monkeypatch, tmp_path):
 def test_first_start_creates_the_sample_and_opens_the_browser(started, tmp_path):
     calls = started("--port", "8123")
     assert (tmp_path / "new folder" / "clinics.db").is_file()
+    assert (tmp_path / "new folder" / "clinics-en.db").is_file()
     assert calls["serve"] == [("127.0.0.1", 8123, 200)]
     assert calls["open"] == [("http://localhost:8123", 8123)]
 

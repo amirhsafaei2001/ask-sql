@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "ask-sql"
 version = "0.1.0"
-description = "Universal AI-powered SQL data analyst"
+description = "Chat with your SQLite database in plain language: safe read-only SQL, charts and an MCP server"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Amir.H.Safaei" }]
-keywords = ["sql", "sqlite", "data-analysis", "mcp", "persian", "ollama"]
+keywords = ["text-to-sql", "sqlite", "data-analysis", "mcp-server", "ollama", "local-llm", "persian"]
 dependencies = [
     "anthropic>=1,<2",
     "httpx2>=2",

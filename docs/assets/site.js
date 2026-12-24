@@ -19,7 +19,7 @@ const SQL = {
 FROM appointments a
 JOIN doctors d ON d.id = a.doctor_id
 JOIN clinics c ON c.id = d.clinic_id
-WHERE c.name = 'درمانگاه سپید'
+WHERE c.name = '${document.documentElement.lang === "fa" ? "درمانگاه سپید" : "Sepid Clinic"}'
 GROUP BY month`,
   busy: `SELECT c.name, count(*) AS visits
 FROM appointments a
@@ -62,7 +62,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const lang = () => root.lang;
 const digits = (n) => n.toLocaleString(lang() === "fa" ? "fa-IR" : "en-US");
 const total = (row) => row.reduce((a, b) => a + b, 0);
-let view = "table", turn = 0, message = null;
+let view = "table", turn = 0;
 
 const cells = VISITS.flatMap((row, clinic) => row.map((value, month) => {
   const node = document.createElement("div");
@@ -172,7 +172,6 @@ const pause = (ms) => new Promise((done) => setTimeout(done, calm.matches ? 0 : 
 async function show(next) {
   const mine = ++turn;
   view = next;
-  message = null;
   answer.textContent = "";
   $("reset").hidden = view === "table";
   document.querySelectorAll("#asks button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
@@ -202,16 +201,7 @@ function guess(clinic, month, value, node) {
   const right = clinic === ODD.clinic && month === ODD.month;
   cells.forEach((c) => c.node.classList.remove("found"));
   if (right) node.classList.add("found");
-  message = right ? () => SAY[lang()].found : () => SAY[lang()].miss(digits(value));
-  answer.textContent = message();
-}
-
-function setLanguage(next) {
-  root.lang = next;
-  root.dir = next === "fa" ? "rtl" : "ltr";
-  document.title = next === "fa" ? "Ask SQL: از داده‌هایتان بپرسید" : "Ask SQL: ask your data";
-  draw();
-  answer.textContent = message ? message() : SAY[next][view];
+  answer.textContent = right ? SAY[lang()].found : SAY[lang()].miss(digits(value));
 }
 
 function setSystem(os) {
@@ -224,10 +214,13 @@ $("asks").addEventListener("click", (event) => {
   if (button) show(button.dataset.view);
 });
 $("reset").addEventListener("click", () => show("table"));
-$("lang").addEventListener("click", () => {
-  const next = lang() === "fa" ? "en" : "fa";
-  try { localStorage.setItem("lang", next); } catch { /* private mode: the choice lasts for this visit */ }
-  setLanguage(next);
+$("lang").addEventListener("click", (event) => {
+  const next = event.currentTarget.hreflang;
+  try { localStorage.setItem("lang", next); } catch { /* private mode */ }
+  // Without storage the address carries the choice, or the first page would send the visitor back.
+  let kept = null;
+  try { kept = localStorage.getItem("lang"); } catch { /* private mode */ }
+  if (kept !== next) event.currentTarget.search = `lang=${next}`;
 });
 document.querySelector(".os").addEventListener("click", (event) => {
   const button = event.target.closest("button");
@@ -241,7 +234,8 @@ $("copy").addEventListener("click", async () => {
     getSelection().selectAllChildren(command); // the visitor can still copy it by hand
     return;
   }
-  const text = $("copy").querySelector(`[lang="${lang()}"]`), before = text.textContent;
+  const text = $("copy"), before = text.textContent;
+  if (before === SAY[lang()].copied) return;
   text.textContent = SAY[lang()].copied;
   setTimeout(() => { text.textContent = before; }, 1600);
 });
@@ -249,4 +243,4 @@ let waiting;
 addEventListener("resize", () => { clearTimeout(waiting); waiting = setTimeout(draw, 120); });
 
 setSystem(/Windows/i.test(navigator.userAgent) ? "win" : "nix");
-setLanguage(lang());
+draw();

@@ -1,9 +1,11 @@
-"""Five handwritten analyses for the sample clinic database."""
+"""Five handwritten analyses for the sample clinic database, in both languages."""
 
+import re
 from dataclasses import dataclass
 
 from ask_sql.charts.spec import ChartSpec
 from ask_sql.db.schema import Schema
+from ask_sql.text import current_language
 
 
 @dataclass(frozen=True)
@@ -123,7 +125,63 @@ ORDER BY amount - due DESC""",
 )
 
 
+ENGLISH = {  # id -> (question, chart title)
+    "monthly_visits_by_clinic": (
+        "How have visits to each clinic changed over time?",
+        "Monthly visits to each clinic",
+    ),
+    "seasonality_by_specialty": (
+        "Which specialty has seasonal demand?",
+        "Monthly visits by specialty",
+    ),
+    "billing_by_clinic": (
+        "Which clinic billed the most for services?",
+        "Services billed by each clinic",
+    ),
+    "no_show_by_lead_time": (
+        "Do patients miss more visits when they book earlier?",
+        "No-show rate by days between booking and visit",
+    ),
+    "payments_above_bill": (
+        "Which patients paid more than their real share?",
+        "Payments above the patient's share",
+    ),
+}
+ENGLISH_NAMES = {
+    "فاصلهٔ رزرو تا نوبت (روز)": "Days from booking to visit",
+    "نسبت پرداخت به سهم": "Paid to due ratio",
+    "سهم بیمار (تومان)": "Patient share (Toman)",
+    "مبلغ خدمات (تومان)": "Billed (Toman)",
+    "نرخ غیبت (درصد)": "No-show rate (percent)",
+    "مازاد (تومان)": "Excess (Toman)",
+    "تعداد نوبت": "Visits",
+    "درمانگاه": "Clinic",
+    "پرداخت": "Payment",
+    "تاریخ": "Date",
+    "تخصص": "Specialty",
+    "ماه": "Month",
+}
+
+
+def _english(preset: Preset) -> Preset:
+    question, title = ENGLISH[preset.id]
+    names = re.compile("|".join(map(re.escape, ENGLISH_NAMES)))  # longest first
+
+    def translate(text: str | None) -> str | None:
+        return text and names.sub(lambda match: ENGLISH_NAMES[match[0]], text)
+
+    chart = preset.chart.model_copy(
+        update={"title": title}
+        | {name: translate(getattr(preset.chart, name)) for name in ("x", "y", "series")}
+    )
+    return Preset(preset.id, question, translate(preset.sql), chart, preset.tables)
+
+
+PRESETS_EN = tuple(_english(preset) for preset in PRESETS)
+
+
 def available_presets(schema: Schema) -> tuple[Preset, ...]:
     """Presets whose tables exist in this database."""
     tables = {table.name for table in schema.tables}
-    return tuple(p for p in PRESETS if p.tables <= tables)
+    presets = PRESETS_EN if current_language() == "en" else PRESETS
+    return tuple(p for p in presets if p.tables <= tables)

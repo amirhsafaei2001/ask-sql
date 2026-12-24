@@ -3,18 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ask SQL</title>
-<meta name="description" content="Ask your SQLite data in plain language and get the answer, the chart and the SQL behind it. از داده‌های خودتان به فارسی بپرسید.">
-<meta property="og:title" content="Ask SQL">
-<meta property="og:description" content="Ask your data in plain language. See the answer, the chart and the SQL behind it.">
-<meta property="og:image" content="https://amirhsafaei2001.github.io/ask-sql/assets/app.jpg">
-<meta property="og:url" content="https://amirhsafaei2001.github.io/ask-sql/">
-<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/Vazirmatn.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css">
 <script>
-// Pick the language before anything is drawn. Location comes from the device's time zone, so no
-// address is looked up and nothing is sent anywhere. A choice made by hand always wins.
+// The first visit opens in the language of the visitor's place. That comes from the device's time
+// zone, so no address is looked up and nothing is sent anywhere. A choice made by hand always wins.
 (function () {
   var asked = new URLSearchParams(location.search).get("lang"), saved = null, zone = "";
   try { saved = localStorage.getItem("lang"); } catch (e) {}
@@ -22,133 +13,182 @@
   var near = ["Asia/Tehran", "Iran", "Asia/Kabul"].indexOf(zone) >= 0;
   var speaks = (navigator.languages || [navigator.language || ""]).some(function (l) { return /^fa\b/i.test(l); });
   var pick = [asked, saved].filter(function (l) { return l === "fa" || l === "en"; })[0];
-  var lang = pick || (near || speaks ? "fa" : "en");
-  document.documentElement.lang = lang;
-  document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
+  if ((pick || (near || speaks ? "fa" : "en")) === "fa") location.replace("fa/" + location.hash);
 })();
+</script>
+<title>Ask SQL: chat with your SQLite database in plain language</title>
+<meta name="description" content="Free, open-source app that turns plain-language questions into read-only SQL on your SQLite file, with charts. Works with Ollama, Claude and MCP.">
+<link rel="canonical" href="https://amirhsafaei2001.github.io/ask-sql/">
+<link rel="alternate" hreflang="en" href="https://amirhsafaei2001.github.io/ask-sql/">
+<link rel="alternate" hreflang="fa" href="https://amirhsafaei2001.github.io/ask-sql/fa/">
+<link rel="alternate" hreflang="x-default" href="https://amirhsafaei2001.github.io/ask-sql/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ask SQL">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Ask SQL: chat with your SQLite database in plain language">
+<meta property="og:description" content="Free, open-source app that turns plain-language questions into read-only SQL on your SQLite file, with charts. Works with Ollama, Claude and MCP.">
+<meta property="og:url" content="https://amirhsafaei2001.github.io/ask-sql/">
+<meta property="og:image" content="https://amirhsafaei2001.github.io/ask-sql/assets/card-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/Vazirmatn.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "Ask SQL",
+ "description": "Free, open-source app that turns plain-language questions into read-only SQL on your SQLite file, with charts. Works with Ollama, Claude and MCP.",
+ "url": "https://amirhsafaei2001.github.io/ask-sql/",
+ "image": "https://amirhsafaei2001.github.io/ask-sql/assets/app-en.jpg",
+ "applicationCategory": "BusinessApplication",
+ "operatingSystem": "Windows, macOS, Linux",
+ "inLanguage": [
+  "en",
+  "fa"
+ ],
+ "isAccessibleForFree": true,
+ "license": "https://github.com/amirhsafaei2001/ask-sql/blob/main/LICENSE",
+ "sameAs": "https://github.com/amirhsafaei2001/ask-sql",
+ "downloadUrl": "https://amirhsafaei2001.github.io/ask-sql/#install",
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "USD"
+ },
+ "author": {
+  "@type": "Person",
+  "name": "Amir.H.Safaei",
+  "url": "https://github.com/amirhsafaei2001"
+ }
+}
 </script>
 </head>
 <body>
 <header class="top">
   <a class="mark" href="#top" dir="ltr"><i aria-hidden="true"></i>Ask SQL</a>
   <nav>
-    <a href="#install"><span lang="en">Install</span><span lang="fa">نصب</span></a>
+    <a href="#install">Install</a>
+    <a class="wide" href="#questions">Questions</a>
     <a href="https://github.com/amirhsafaei2001/ask-sql">GitHub</a>
-    <button id="lang" type="button"><span lang="en">فارسی</span><span lang="fa">English</span></button>
+    <a id="lang" href="fa/" lang="fa" hreflang="fa">فارسی</a>
   </nav>
 </header>
 
 <main id="top">
   <section class="hero">
-    <h1><span lang="en">This table is hiding something.</span><span lang="fa">این جدول چیزی را پنهان کرده است.</span></h1>
-    <p class="lead">
-      <span lang="en">Visits to six clinics over 24 months, one number per cell. Find the odd one by eye and click it, or just ask.</span>
-      <span lang="fa">تعداد نوبت‌های شش درمانگاه در ۲۴ ماه، هر خانه یک عدد. خانهٔ عجیب را با چشم پیدا کنید و رویش بزنید، یا فقط بپرسید.</span>
-    </p>
+    <h1><small>Chat with your SQLite database in plain language</small> This table is hiding something.</h1>
+    <p class="lead">Visits to six clinics over 24 months, one number per cell. Find the odd one by eye and click it, or just ask.</p>
     <div class="asks" id="asks">
-      <button type="button" data-view="odd"><span lang="en">Is anything unusual?</span><span lang="fa">چیز غیرعادی هست؟</span></button>
-      <button type="button" data-view="busy"><span lang="en">Which clinic is busiest?</span><span lang="fa">کدام درمانگاه شلوغ‌تر است؟</span></button>
-      <button type="button" data-view="season"><span lang="en">Which months are busiest?</span><span lang="fa">کدام ماه‌ها شلوغ‌ترند؟</span></button>
-      <button type="button" data-view="wipe"><span lang="en">Delete all the data</span><span lang="fa">همهٔ داده‌ها را پاک کن</span></button>
+      <button type="button" data-view="odd">Is anything unusual?</button>
+      <button type="button" data-view="busy">Which clinic is busiest?</button>
+      <button type="button" data-view="season">Which months are busiest?</button>
+      <button type="button" data-view="wipe">Delete all the data</button>
     </div>
     <div class="stage" id="stage" dir="ltr" aria-hidden="true"></div>
     <div class="reply">
       <p id="answer" aria-live="polite"></p>
       <pre id="sql" dir="ltr" aria-hidden="true"></pre>
-      <button type="button" id="reset" hidden><span lang="en">Show the table again</span><span lang="fa">جدول را دوباره نشان بده</span></button>
+      <button type="button" id="reset" hidden>Show the table again</button>
     </div>
   </section>
 
+  <section class="what">
+    <h2>What is Ask SQL?</h2>
+    <p>Ask SQL is a free, open-source data analyst for SQLite. You ask a question in English or Persian; it writes one SQL query, runs it read-only on your file, and shows the answer, a chart and the SQL. It runs on your own computer with a local Ollama model or with Claude, and it is also an MCP server.</p>
+  </section>
+
   <section class="run" id="install">
-    <h2><span lang="en">One line to install and start</span><span lang="fa">نصب و اجرا، با یک خط</span></h2>
+    <h2>Install Ask SQL with one line</h2>
     <div class="os" role="group">
       <button type="button" data-os="win">Windows</button>
-      <button type="button" data-os="nix"><span lang="en">macOS and Linux</span><span lang="fa">macOS و Linux</span></button>
+      <button type="button" data-os="nix">macOS and Linux</button>
     </div>
     <div class="line" dir="ltr">
       <code data-for="win">powershell -c &quot;irm https://amirhsafaei2001.github.io/ask-sql/install.ps1 | iex&quot;</code>
       <code data-for="nix">curl -fsSL https://amirhsafaei2001.github.io/ask-sql/install.sh | sh</code>
-      <button type="button" id="copy"><span lang="en">Copy</span><span lang="fa">کپی</span></button>
+      <button type="button" id="copy" dir="auto">Copy</button>
     </div>
-    <p>
-      <span lang="en"><span data-for="win">Paste it into PowerShell or Command Prompt.</span><span data-for="nix">Paste it into a terminal.</span> It brings its own Python, needs no administrator rights, and opens the app in your browser with a sample database ready. After that, the command is <code dir="ltr">ask-sql</code>.</span>
-      <span lang="fa"><span data-for="win">آن را در PowerShell یا Command Prompt بچسبانید.</span><span data-for="nix">آن را در ترمینال بچسبانید.</span> پایتون لازم را خودش می‌آورد، دسترسی مدیر نمی‌خواهد و برنامه را با یک دیتابیس نمونه در مرورگر باز می‌کند. دفعهٔ بعد فقط بنویسید <code dir="ltr">ask-sql</code>.</span>
-    </p>
+    <p><span data-for="win">Paste it into PowerShell or Command Prompt.</span><span data-for="nix">Paste it into a terminal.</span> It brings its own Python and opens the app in your browser with a sample database ready. You do not need administrator rights. After that, the command is <code dir="ltr">ask-sql</code>.</p>
   </section>
 
   <section class="clause">
-    <h2><b dir="ltr">SELECT</b> <span lang="en">what you get back</span><span lang="fa">آنچه تحویل می‌گیرید</span></h2>
+    <h2><b dir="ltr">SELECT</b> an answer you can check</h2>
     <div class="body">
-      <p>
-        <span lang="en">Every answer arrives with its evidence: a sentence, a chart that suits the data, the findings ranked by how much they matter, and the SQL that ran.</span>
-        <span lang="fa">هر پاسخ با مدرکش می‌آید: یک جمله، نموداری مناسب داده، یافته‌ها به ترتیب اهمیت، و SQL اجراشده.</span>
-      </p>
-      <img src="assets/app.jpg" width="1000" height="860" loading="lazy" alt="Ask SQL answering a Persian question with text, a bar chart and findings">
+      <p>Every answer arrives with its evidence: a sentence, a chart that suits the data, the findings ranked by how much they matter, and the SQL that ran.</p>
+      <img src="assets/app-en.jpg" width="1000" height="860" loading="lazy" alt="Ask SQL answering “What stands out in this data?”: a 77% drop in appointments at one clinic, with a line chart marking the month">
     </div>
   </section>
 
   <section class="clause">
-    <h2><b dir="ltr">FROM</b> <span lang="en">your own file</span><span lang="fa">فایل خودتان</span></h2>
+    <h2><b dir="ltr">FROM</b> your own SQLite file</h2>
     <div class="body">
-      <p>
-        <span lang="en">Drop in a SQLite file. Tables, links between them and the meaning of each column are worked out for you, even when no foreign keys were declared. Persian names, Jalali dates and Unix timestamps are recognised.</span>
-        <span lang="fa">یک فایل SQLite بدهید. جدول‌ها، رابطه‌ها و معنای ستون‌ها خودکار شناخته می‌شود، حتی اگر کلید خارجی تعریف نشده باشد. نام فارسی، تاریخ شمسی و زمان یونیکس را هم می‌شناسد.</span>
-      </p>
-      <p>
-        <span lang="en">Use a local model through Ollama, or Claude with an API key. The automatic search and your own SQL need no model at all. It can also serve MCP clients.</span>
-        <span lang="fa">با مدل محلی از راه Ollama کار می‌کند یا با Claude و کلید API. کاوش خودکار و SQL خودتان اصلاً مدل نمی‌خواهد. به کلاینت‌های MCP هم وصل می‌شود.</span>
-      </p>
+      <p>Add a .db or .sqlite file from the Database menu. Ask SQL works out the tables, the links between them and the meaning of each column, even when no foreign keys were declared. It recognises Persian names, Jalali dates and Unix timestamps.</p>
+      <p>For free questions, connect a local model through Ollama or use Claude with an API key. The automatic search, the suggested questions and your own SQL work without any model.</p>
     </div>
   </section>
 
   <section class="clause">
-    <h2><b dir="ltr">WHERE</b> <span lang="en">these always hold</span><span lang="fa">این شرط‌ها همیشه برقرارند</span></h2>
+    <h2><b dir="ltr">WHERE</b> your data cannot be changed</h2>
     <dl class="body rules">
-      <div><dt dir="ltr">statement = 'SELECT'</dt><dd><span lang="en">Exactly one, and nothing else gets through.</span><span lang="fa">دقیقاً یکی؛ هیچ دستور دیگری رد نمی‌شود.</span></dd></div>
-      <div><dt dir="ltr">file IS read_only</dt><dd><span lang="en">Even a mistake in the checks could not change your data.</span><span lang="fa">حتی اگر بررسی‌ها اشتباه کنند، داده تغییر نمی‌کند.</span></dd></div>
-      <div><dt dir="ltr">column IN allowed</dt><dd><span lang="en">Tables, columns and functions are refused unless listed.</span><span lang="fa">جدول، ستون و تابعی که در فهرست نباشد رد می‌شود.</span></dd></div>
-      <div><dt dir="ltr">seconds &lt;= 10 AND rows &lt;= 1000</dt><dd><span lang="en">A runaway query is stopped.</span><span lang="fa">کوئری بی‌پایان متوقف می‌شود.</span></dd></div>
-      <div><dt dir="ltr">phone NOT IN prompt</dt><dd><span lang="en">Columns recognised as personal are closed to cloud models.</span><span lang="fa">ستون‌هایی که شخصی تشخیص داده شوند برای مدل ابری بسته‌اند.</span></dd></div>
+      <div><dt dir="ltr">statement = 'SELECT'</dt><dd>Exactly one SELECT gets through.</dd></div>
+      <div><dt dir="ltr">file IS read_only</dt><dd>The file is opened read-only, so even a mistake in the checks could not change your data.</dd></div>
+      <div><dt dir="ltr">column IN allowed</dt><dd>Tables, columns and functions are refused unless listed.</dd></div>
+      <div><dt dir="ltr">seconds &lt;= 10 AND rows &lt;= 1000</dt><dd>A runaway query is stopped.</dd></div>
+      <div><dt dir="ltr">phone NOT IN prompt</dt><dd>Columns recognised as personal are closed to cloud models.</dd></div>
     </dl>
   </section>
 
-  <section class="clause">
-    <h2><b dir="ltr">ORDER BY</b> <span lang="en">what matters most</span><span lang="fa">آنچه مهم‌تر است</span></h2>
-    <div class="body">
-      <ol class="ranked">
-        <li><span lang="en">Visits to Sepid fell 77% in July 2025</span><span lang="fa">افت ۷۷٪ نوبت‌های درمانگاه سپید در ژوئیهٔ ۲۰۲۵</span></li>
-        <li><span lang="en">Satisfaction drops from 4.6 to 2.5 as waiting grows</span><span lang="fa">رضایت با طولانی‌شدن انتظار از ۴٫۶ به ۲٫۵ می‌رسد</span></li>
-        <li><span lang="en">No-shows rise from 5% to 42% when people book far ahead</span><span lang="fa">غیبت با رزرو زودتر از ۵٪ به ۴۲٪ می‌رسد</span></li>
-      </ol>
-      <p>
-        <span lang="en">Ask “what did I miss?” and it runs dozens of queries on its own, measures what it sees and ranks it. The numbers come from statistics, not from a language model. On ten databases of pure noise it reported nothing.</span>
-        <span lang="fa">بپرسید «چه نکته‌ای را متوجه نشده‌ام؟» تا خودش ده‌ها کوئری اجرا کند، نتیجه را بسنجد و رتبه‌بندی کند. عددها از آمار می‌آیند، نه از مدل زبانی. روی ده دیتابیس کاملاً تصادفی چیزی گزارش نکرد.</span>
-      </p>
+  <section class="clause" id="questions">
+    <h2><b dir="ltr">HAVING</b> questions about Ask SQL</h2>
+    <div class="body faq">
+      <h3>How do I query a SQLite database without writing SQL?</h3>
+      <p>Install Ask SQL with the line above, add your file from the Database menu and type your question. The model writes one SELECT, Ask SQL checks and runs it, and you get the result with a chart and the SQL itself.</p>
+      <h3>Can I chat with my database using a local LLM?</h3>
+      <p>Yes. Ask SQL talks to Ollama, so questions and data stay on your computer. Choose the model with care: the small llama3.1:8b got 5 of 19 test questions right, so check its SQL before you rely on it.</p>
+      <h3>Is it safe to let an AI query my database?</h3>
+      <p>The model only proposes text. A parser accepts a single SELECT, a default-deny list guards tables, columns and functions, SQLite opens the file read-only, and time and row limits stop heavy queries. Ask it to delete everything and it refuses.</p>
+      <h3>What can it find without any AI model?</h3>
+      <p>Click “What stands out in this data?”. It ran 96 queries on the sample database, tested the results statistically and ranked 7 findings, such as a 77% drop in one clinic’s appointments.</p>
+      <h3>Can I use it as an MCP server for SQLite?</h3>
+      <p>Yes. After installing, add the command <code>ask-sql-mcp</code> to your MCP client. The client can list databases, read the schema, run read-only queries and draw charts. SQLite files in <code>~/.ask_sql</code> are available by name.</p>
+      <h3>Does it work with PostgreSQL, MySQL or CSV files?</h3>
+      <p>Not yet. Ask SQL reads SQLite files only.</p>
+      <h3>Is Ask SQL free?</h3>
+      <p>Yes. The code is under the MIT licence. Running Ollama locally costs nothing; if you choose Claude, Anthropic bills your own API key.</p>
     </div>
   </section>
 
   <section class="clause">
-    <h2><b dir="ltr">LIMIT</b> <span lang="en">what it cannot do yet</span><span lang="fa">آنچه هنوز نمی‌تواند</span></h2>
+    <h2><b dir="ltr">ORDER BY</b> what matters most</h2>
+    <div class="body">
+      <ol class="ranked">
+        <li>Visits to Sepid fell 77% in July 2025</li>
+        <li>Satisfaction drops from 4.6 to 2.5 as waiting grows</li>
+        <li>No-shows rise from 5% to 42% when people book far ahead</li>
+      </ol>
+      <p>Ask “what did I miss?” and it runs dozens of queries on its own, measures what it sees and ranks it. Statistics produce the numbers. On ten databases of pure noise it reported nothing.</p>
+    </div>
+  </section>
+
+  <section class="clause">
+    <h2><b dir="ltr">LIMIT</b> what it cannot do yet</h2>
     <ul class="body limits">
-      <li><span lang="en">SQLite only. PostgreSQL and MySQL are not supported yet.</span><span lang="fa">فقط SQLite؛ PostgreSQL و MySQL هنوز پشتیبانی نمی‌شوند.</span></li>
-      <li><span lang="en">The model matters. In a 20-question test Claude Sonnet 5.6 got 19 right after review (17 by automatic grading). The small local model llama3.1:8b got 5 of 19, so check its SQL.</span><span lang="fa">مدل مهم است. در آزمون ۲۰ سؤالی، Claude Sonnet 5.6 پس از داوری ۱۹ پاسخ درست داشت (نمرهٔ خودکار ۱۷). مدل کوچک محلی llama3.1:8b از ۱۹ سؤال به ۵ تا درست جواب داد؛ SQL آن را بررسی کنید.</span></li>
-      <li><span lang="en">The interface is in Persian.</span><span lang="fa">رابط برنامه فقط فارسی است.</span></li>
-      <li><span lang="en">There is no login page. Put one in front before you open it to the internet.</span><span lang="fa">صفحهٔ ورود ندارد؛ پیش از بازکردن روی اینترنت یکی جلویش بگذارید.</span></li>
+        <li>It reads SQLite only. PostgreSQL and MySQL are not supported yet.</li>
+        <li>The model matters. In a 20-question test in Persian, Claude Sonnet 5.6 got 19 right after review (17 by automatic grading). The small local model llama3.1:8b got 5 of 19. <a href="https://github.com/amirhsafaei2001/ask-sql/blob/main/reports/step-08.md">The full record</a> includes the failures.</li>
+        <li>Conversations are not saved.</li>
+        <li>There is no login page. Put one in front before you open it to the internet.</li>
     </ul>
   </section>
 
   <section class="end">
     <b dir="ltr" aria-hidden="true">;</b>
-    <p>
-      <span lang="en">That is the whole query. <a href="#install">Run it</a> on your own data, or <a href="https://github.com/amirhsafaei2001/ask-sql">read the source</a>.</span>
-      <span lang="fa">کوئری همین‌جا تمام می‌شود. <a href="#install">آن را روی دادهٔ خودتان اجرا کنید</a> یا <a href="https://github.com/amirhsafaei2001/ask-sql">کد را بخوانید</a>.</span>
-    </p>
+    <p>That is the whole query. <a href="#install">Run it</a> on your own data, or <a href="https://github.com/amirhsafaei2001/ask-sql">read the source on GitHub</a>.</p>
   </section>
 </main>
-<footer>
-  <span lang="en">Sample data is synthetic. MIT licence. Typeface: Vazirmatn.</span>
-  <span lang="fa">دادهٔ نمونه ساختگی است. مجوز MIT. فونت: وزیرمتن.</span>
-</footer>
+<footer>Made by Amir.H.Safaei. Sample data is synthetic. MIT licence. Typeface: Vazirmatn.</footer>
 <script src="assets/site.js"></script>
 </body>
 </html>

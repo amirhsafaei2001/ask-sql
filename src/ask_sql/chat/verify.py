@@ -6,8 +6,7 @@ from collections.abc import Iterable
 import pandas as pd
 
 from ask_sql.analysis import Analysis
-
-from .prompts import PERSIAN
+from ask_sql.text import PERSIAN, tr
 
 _TO_ASCII = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫", "01234567890123456789.")
 _UNITS = {
@@ -60,13 +59,13 @@ def _near(value: float, error: float, known: Iterable[float]) -> bool:
 
 
 def problem_with(answer: str, question: str, frame: pd.DataFrame, analysis: Analysis) -> str | None:
-    """Why the text should not be shown, or None."""
+    """Why the text should not be shown, to follow "the model's explanation", or None."""
     if not answer.strip():
-        return "خالی بود"
+        return tr("خالی بود", "was empty")
     if re.search(r"\bselect\b.+\bfrom\b", answer, re.IGNORECASE | re.DOTALL):
-        return "به‌جای توضیح، SQL داشت"
+        return tr("به‌جای توضیح، SQL داشت", "contained SQL instead of an explanation")
     if PERSIAN.search(question) and not PERSIAN.search(answer):
-        return "به زبان سؤال نبود"
+        return tr("به زبان سؤال نبود", "was not in the language of the question")
     if unverified_numbers(answer, question, frame, analysis):
-        return "عددی داشت که در نتیجه نیست"
+        return tr("عددی داشت که در نتیجه نیست", "had a number that is not in the result")
     return None

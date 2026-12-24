@@ -11,11 +11,13 @@ from typing import BinaryIO
 
 from ask_sql.config import Settings
 from ask_sql.db import DatabaseError, Schema, SQLiteInspector, inspect_database
+from ask_sql.text import current_language, format_number, tr
 
 from .workspace import Workspace
 
 CHUNK = 1 << 20
 MAX_FILES = 5
+SAMPLE = "sample"  # uploads always end in .db
 
 
 class UploadError(Exception):
@@ -37,10 +39,13 @@ class UserSession:
         self._lock = threading.Lock()
 
     def databases(self) -> dict[str, Path]:
-        """Display name -> file, for this session only."""
+        """Name -> file, for this session only. The sample comes in the current language."""
         found = {}
-        if self._settings.sample_db_path.is_file():
-            found["دیتابیس نمونه (درمانگاه‌ها)"] = self._settings.sample_db_path
+        samples = [self._settings.sample_db_path, self._settings.sample_db_path_en]
+        if current_language() == "en":
+            samples.reverse()
+        if sample := next((path for path in samples if path.is_file()), None):
+            found[SAMPLE] = sample
         if self._folder.is_dir():
             found |= {f.name: f for f in sorted(self._folder.glob("*.db"))}
         return found
@@ -48,7 +53,12 @@ class UserSession:
     def add_database(self, name: str, content: BinaryIO) -> str:
         """Store an uploaded SQLite file after checking it. Returns its display name."""
         if len(self.databases()) > MAX_FILES:
-            raise UploadError(f"در هر نشست حداکثر {MAX_FILES} فایل پذیرفته می‌شود.")
+            raise UploadError(
+                tr(
+                    f"در هر نشست حداکثر {format_number(MAX_FILES)} فایل پذیرفته می‌شود.",
+                    f"A session accepts at most {MAX_FILES} files.",
+                )
+            )
         stem = re.sub(r"[^\w\- ]", "_", Path(name.replace("\\", "/")).stem).strip()[:60]
         target = self._folder / f"{stem or 'database'}.db"
         partial = self._folder / f"{secrets.token_hex(8)}.partial"
@@ -61,16 +71,21 @@ class UserSession:
                     size += len(chunk)
                     if size > limit:
                         raise UploadError(
-                            f"حجم فایل بیشتر از {self._settings.max_upload_mb} مگابایت است."
+                            tr(
+                                f"حجم فایل بیشتر از {self._settings.max_upload_mb} مگابایت است.",
+                                f"The file is larger than {self._settings.max_upload_mb} MB.",
+                            )
                         )
                     file.write(chunk)
             _leave_wal_mode(partial)
             schema = inspect_database(SQLiteInspector(partial))
             if not schema.tables:
-                raise UploadError("این دیتابیس جدولی ندارد.")
+                raise UploadError(tr("این دیتابیس جدولی ندارد.", "This database has no tables."))
             partial.replace(target)
         except DatabaseError:
-            raise UploadError("فایل یک دیتابیس SQLite سالم نیست.") from None
+            raise UploadError(
+                tr("فایل یک دیتابیس SQLite سالم نیست.", "The file is not a valid SQLite database.")
+            ) from None
         finally:
             partial.unlink(missing_ok=True)
         return target.name

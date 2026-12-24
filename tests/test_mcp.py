@@ -58,6 +58,14 @@ def query(server, sql):
     return talk(server, ("run_query", {"database": DB, "sql": sql}))[0]
 
 
+def test_findings_follow_the_language_of_the_query(server):
+    sql = "SELECT c.name AS {}, count(*) AS n FROM doctors d JOIN appointments a "
+    sql += "ON a.doctor_id = d.id JOIN clinics c ON c.id = d.clinic_id GROUP BY 1"
+    english, persian = query(server, sql.format("clinic")), query(server, sql.format('"درمانگاه"'))
+    assert english["insights"][0]["title"].startswith("Highest")
+    assert persian["insights"][0]["title"].startswith("بیشترین")
+
+
 def test_full_flow_over_stdio(data_dir, tmp_path):
     """A separate server process, the way Claude starts it."""
     before = digest(data_dir)

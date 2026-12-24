@@ -16,7 +16,7 @@ from ask_sql.charts import ChartSpec, ChartType
 from ask_sql.db import Column, Role, Schema, Table
 from ask_sql.db.sqlite import quote
 from ask_sql.security import QueryFailed, QueryRejected
-from ask_sql.text import fa_number, fa_percent, isolate
+from ask_sql.text import format_number, format_percent, isolate, tr
 
 from .workspace import QueryOutcome, Workspace
 
@@ -29,8 +29,15 @@ SECONDS = 40
 MIN_EFFECT = 0.01  # share of variance explained
 TOO_PERFECT = 0.9  # such a factor defines the outcome rather than influencing it
 DATES = {"iso_date", "iso_datetime"}
-DAYS = ("یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه")
-CAUSE = "این یک ارتباط آماری است و به‌تنهایی علت را ثابت نمی‌کند."
+DAYS = (
+    *(("یکشنبه", "Sunday"), ("دوشنبه", "Monday"), ("سه‌شنبه", "Tuesday")),
+    *(("چهارشنبه", "Wednesday"), ("پنجشنبه", "Thursday"), ("جمعه", "Friday")),
+    ("شنبه", "Saturday"),
+)
+CAUSE = (
+    "این یک ارتباط آماری است و به‌تنهایی علت را ثابت نمی‌کند.",
+    "This is a statistical link; on its own it does not prove a cause.",
+)
 
 
 @dataclass(frozen=True)
@@ -68,6 +75,7 @@ class Factor:
     joins: tuple[str, ...] = ()
     numeric: bool = False
     is_name: bool = False
+    is_weekday: bool = False
 
 
 class _Stop(Exception):
@@ -155,9 +163,9 @@ class Explorer:
         if clock is None:
             return
         month, joins, when = clock
-        count = f"تعداد {table.name}"
+        count = tr(f"تعداد {table.name}", f"Number of {table.name}")
         yield from self._monthly(table, month, joins, when, "count(*)", count, None)
-        groups = [f for f in self._factors(table) if not f.numeric and f.label != "روز هفته"]
+        groups = [f for f in self._factors(table) if not f.numeric and not f.is_weekday]
         # Names first: "clinic X" says more than the city it happens to be alone in.
         groups.sort(key=lambda f: not f.is_name)
         for factor in groups[:8]:
@@ -165,7 +173,7 @@ class Explorer:
         for column in table.columns:
             if _is_measure(column) and not column.sensitive:
                 value = f"avg(t.{quote(column.name)})"
-                name = f"میانگین {column.name}"
+                name = tr(f"میانگین {column.name}", f"Average {column.name}")
                 yield from self._monthly(table, month, joins, when, value, name, None)
 
     def _monthly(self, table, month, joins, when, value, name, factor) -> list[Finding]:
@@ -173,7 +181,7 @@ class Explorer:
         joined = dict.fromkeys([*joins, *(factor.joins if factor else ())])
         sql = "\n".join(
             [
-                f'SELECT {month} AS "ماه"{group}, {value} AS {quote(name)}',
+                f'SELECT {month} AS "{tr("ماه", "Month")}"{group}, {value} AS {quote(name)}',
                 f"FROM {quote(table.name)} AS t",
                 *joined,
                 f"WHERE {when} IS NOT NULL",
@@ -295,12 +303,13 @@ class Explorer:
     def _explain(self, table, target, factor, grouping, step, effect) -> Finding | None:
         outcome = _outcome(target)
         share = target.value is not None
-        name = f"سهم {target.value} (٪)" if share else f"میانگین {target.column}"
+        average = tr(f"میانگین {target.column}", f"Average {target.column}")
+        name = tr(f"سهم {target.value} (٪)", f"Share of {target.value} (%)") if share else average
         value = f"round(100.0 * avg({outcome}), 1)" if share else f"round(avg({outcome}), 2)"
         sql = "\n".join(
             [
                 f"SELECT {grouping} AS {quote(factor.label)}, {value} AS {quote(name)}, "
-                'count(*) AS "تعداد"',
+                f'count(*) AS "{tr("تعداد", "Count")}"',
                 f"FROM {quote(table.name)} AS t",
                 *factor.joins,
                 f"WHERE {factor.expression} IS NOT NULL AND {outcome} IS NOT NULL",
@@ -320,20 +329,31 @@ class Explorer:
         a, b = first[1], last[1]
         if max(a, b) <= 0 or abs(a - b) < 0.1 * max(abs(a), abs(b)):
             return None  # real but too small to matter
-        unit = "٪" if share else ""
-        subject = f"سهم {isolate(target.value)}" if share else f"میانگین {isolate(target.column)}"
+        unit = tr("٪", "%") if share else ""
+        subject = (
+            tr(f"سهم {isolate(target.value)}", f"Share of {isolate(target.value)}")
+            if share
+            else tr(f"میانگین {isolate(target.column)}", f"Average {isolate(target.column)}")
+        )
         shown = [isolate(_group_name(row[0], step)) for row in (first, last)]
         insight = Insight(
             "driver",
             min(0.95, 0.55 + math.sqrt(effect)),
-            f"{subject} با {isolate(factor.label)} تغییر می‌کند",
-            f"از {fa_number(a)}{unit} در {shown[0]} تا {fa_number(b)}{unit} در {shown[1]}. "
-            f"این عامل {fa_percent(effect)} از تفاوت‌ها را توضیح می‌دهد.",
+            tr(
+                f"{subject} با {isolate(factor.label)} تغییر می‌کند",
+                f"{subject} changes with {isolate(factor.label)}",
+            ),
+            tr(
+                f"از {format_number(a)}{unit} در {shown[0]} تا {format_number(b)}{unit} "
+                f"در {shown[1]}. این عامل {format_percent(effect)} از تفاوت‌ها را توضیح می‌دهد.",
+                f"From {format_number(a)}{unit} at {shown[0]} to {format_number(b)}{unit} "
+                f"at {shown[1]}. This factor explains {format_percent(effect)} of the variation.",
+            ),
             {"target": target.name, "factor": factor.label, "effect": effect, "lowest": min(a, b)},
-            CAUSE,
+            tr(*CAUSE),
         )
         kind = ChartType.LINE if factor.numeric else ChartType.BAR
-        title = f"{name} بر حسب {factor.label}"[:120]
+        title = tr(f"{name} بر حسب {factor.label}", f"{name} by {factor.label}")[:120]
         chart = ChartSpec(type=kind, x=factor.label, y=name, title=title)
         return Finding(insight, result, chart)
 
@@ -360,12 +380,15 @@ class Explorer:
         for start, end in permutations(dates, 2):
             if (start.profile.minimum, start.name) < (end.profile.minimum, end.name):
                 days = " - ".join(f"julianday(date(t.{quote(c.name)}))" for c in (end, start))
-                label = f"روز بین {start.name} و {end.name}"
+                label = tr(
+                    f"روز بین {start.name} و {end.name}",
+                    f"days from {start.name} to {end.name}",
+                )
                 found.append(Factor(label, f"({days})", numeric=True))
         for column in dates[:1]:
-            cases = " ".join(f"WHEN '{n}' THEN '{day}'" for n, day in enumerate(DAYS))
+            cases = " ".join(f"WHEN '{n}' THEN '{tr(*day)}'" for n, day in enumerate(DAYS))
             weekday = f"CASE strftime('%w', t.{quote(column.name)}) {cases} END"
-            found.append(Factor("روز هفته", weekday))
+            found.append(Factor(tr("روز هفته", "weekday"), weekday, is_weekday=True))
         return found
 
     def _family(self, table: Table, depth: int) -> list[tuple[str, Table, list[str]]]:
@@ -480,7 +503,9 @@ def _outcome(target: Target) -> str:
 def _group_name(value: object, step: float) -> str:
     if not isinstance(value, int | float):
         return str(value)
-    return f"{fa_number(value)} تا {fa_number(value + step)}" if step else fa_number(value)
+    if not step:
+        return format_number(value)
+    return f"{format_number(value)} {tr('تا', 'to')} {format_number(value + step)}"
 
 
 def _literal(value: object) -> str:

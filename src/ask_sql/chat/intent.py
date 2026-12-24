@@ -15,18 +15,28 @@ class Search(StrEnum):
 
 
 PATTERNS = (
-    (Search.DRIVERS, r"عوامل|عامل\b|تأثیرگذار|تاثیرگذار|\b(factors?|drivers?|causes?)\b"),
+    (
+        Search.DRIVERS,
+        r"عوامل|عامل\b|تأثیرگذار|تاثیرگذار|\b(factors?|drivers?|causes?)\b"
+        r"|\bwhat\s+(affects|influences|drives|explains)\b",
+    ),
     (
         Search.RELATION,
         r"(ارتباط|رابطه|رابطهٔ|همبستگی)\s*(ی\s*)?(بین|میان)|\b(correlation|relationship)\b",
     ),
     (Search.ANOMALIES, r"ناهنجار|غیر\s*عادی|غیرعادی|\b(anomal\w*|outliers?|unusual)\b"),
     # Only when no subject is named: "the trend of the data", not "the trend of payments".
-    (Search.CHANGES, r"روند\s*(تغییرات\s*)?(کلی\s*)?(این\s*)?(اطلاعات|داده)"),
+    (
+        Search.CHANGES,
+        r"روند\s*(تغییرات\s*)?(کلی\s*)?(این\s*)?(اطلاعات|داده)"
+        r"|\btrends?\s+(in|of)\s+(the|this|my)\s+data\b"
+        r"|\bhow\s+(has|did)\s+(the|this|my)\s+data\s+changed?\b",
+    ),
     (
         Search.OVERVIEW,
         r"(نکته|نکتهٔ|نکات|یافته)\s*(ی|های)?\s*(مهم|جالب|کلیدی)|متوجه نشده|الگوهای مهم"
-        r"|\b(insights?|what .*miss(ed|ing)?|interesting)\b",
+        r"|\b(insights?|what .*miss(ed|ing)?|interesting)\b"
+        r"|\b(key|main|important|notable)\s+(findings?|points|facts)\b",
     ),
 )
 

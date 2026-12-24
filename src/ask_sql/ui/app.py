@@ -13,10 +13,10 @@ from ask_sql.config import Settings, load_settings
 from ask_sql.db import DatabaseError
 from ask_sql.providers import available_providers, create_provider
 from ask_sql.security import RedactingFormatter
-from ask_sql.services import SessionManager, TooManyQuestions, UploadError, UserSession
-from ask_sql.text import fa_number
+from ask_sql.services import SAMPLE, SessionManager, TooManyQuestions, UploadError, UserSession
+from ask_sql.text import current_language, format_number, likely_language, tr, use_language
 from ask_sql.ui import blocks
-from ask_sql.ui.styles import CSS
+from ask_sql.ui.styles import css
 
 # An answer is read from its start. The second step corrects for charts that load late.
 SHOW_LAST_QUESTION = """<script>
@@ -27,15 +27,27 @@ for (const delay of [100, 900]) {
   }, delay);
 }
 </script>"""
-EXPLORE = "مهم‌ترین نکته‌های این داده‌ها چیست؟"
-PROVIDER_NAMES = {"ollama": "مدل محلی", "claude": "Claude"}
+EXPLORE = ("مهم‌ترین نکته‌های این داده‌ها چیست؟", "What stands out in this data?")
+PROVIDER_NAMES = {"ollama": ("مدل محلی", "Local model"), "claude": ("Claude", "Claude")}
 STEPS = {
-    "plan": "مدل در حال نوشتن SQL است",
-    "repair": "SQL ایراد داشت؛ مدل آن را اصلاح می‌کند",
-    "run": "کوئری در حال اجراست",
-    "choose": "مدل تشخیص می‌دهد سؤال دربارهٔ چیست",
-    "explore": "داده‌ها با چند ده کوئری امن کاویده می‌شوند",
-    "explain": "نتیجه آماده است؛ مدل آن را توضیح می‌دهد",
+    "plan": ("مدل در حال نوشتن SQL است", "The model is writing SQL"),
+    "repair": (
+        "SQL ایراد داشت؛ مدل آن را اصلاح می‌کند",
+        "The SQL had a problem; the model is fixing it",
+    ),
+    "run": ("کوئری در حال اجراست", "The query is running"),
+    "choose": (
+        "مدل تشخیص می‌دهد سؤال دربارهٔ چیست",
+        "The model is working out what the question is about",
+    ),
+    "explore": (
+        "داده‌ها با چند ده کوئری امن کاویده می‌شوند",
+        "Exploring the data with dozens of safe queries",
+    ),
+    "explain": (
+        "نتیجه آماده است؛ مدل آن را توضیح می‌دهد",
+        "The result is ready; the model is explaining it",
+    ),
 }
 
 
@@ -50,9 +62,24 @@ def shared() -> tuple[Settings, SessionManager]:
     return settings, SessionManager(settings)
 
 
-@st.cache_data(show_spinner="توانایی مدل سنجیده می‌شود")
-def chart_ability(provider: str, model: str) -> str:
+@st.cache_data(show_spinner=False)
+def chart_ability(provider: str, model: str, language: str) -> str:
+    """The model and language are part of the cache key."""
     return probe_chart_ability(create_provider(provider, shared()[0])).message
+
+
+def choose_language(settings: Settings) -> None:
+    """A choice made by hand wins, then the settings, then the visitor's place and browser."""
+    asked = st.query_params.get("lang")
+    if asked not in ("fa", "en"):
+        asked = settings.language
+    if asked == "auto":
+        asked = likely_language(st.context.timezone, st.context.locale)
+    use_language(asked)
+
+
+def switch_language(language: str) -> None:
+    st.query_params["lang"] = language  # stays in the address, so a reload keeps it
 
 
 def current_session(manager: SessionManager) -> UserSession:
@@ -76,51 +103,95 @@ def header(settings: Settings, session: UserSession) -> tuple[str | None, str, b
     ):
         st.html(blocks.WORDMARK, width="content")
         with st.container(horizontal=True, width="content"):
-            with st.popover("دیتابیس"):
+            with st.popover(tr("دیتابیس", "Database")):
                 uploaded = st.file_uploader(
-                    f"فایل SQLite خودتان را اضافه کنید (حداکثر {fa_number(settings.max_upload_mb)} "
-                    "مگابایت)",
+                    tr(
+                        "فایل SQLite خودتان را اضافه کنید (حداکثر "
+                        f"{format_number(settings.max_upload_mb)} مگابایت)",
+                        f"Add your own SQLite file (up to {settings.max_upload_mb} MB)",
+                    ),
                     type=["db", "sqlite", "sqlite3"],
                     key=f"upload-{state.get('uploads', 0)}",
                 )
                 if uploaded:
                     add_upload(session, uploaded)
-                names = list(session.databases())
-                database = st.radio("دیتابیس فعال", names, key="database") if names else None
+                names = {name: database_name(name) for name in session.databases()}
+                database = None
+                if names:
+                    label = tr("دیتابیس فعال", "Active database")
+                    database = st.radio(label, names, format_func=names.get, key="database")
                 st.caption(
-                    "فایل شما فقط در نشست خودتان دیده می‌شود و پس از "
-                    f"{fa_number(settings.session_hours)} ساعت استفاده‌نکردن قابل پاک‌شدن است."
+                    tr(
+                        "فایل شما فقط در نشست خودتان دیده می‌شود و پس از "
+                        f"{format_number(settings.session_hours)} ساعت استفاده‌نکردن قابل پاک‌شدن "
+                        "است.",
+                        "Only your own session can see your file. It may be deleted after "
+                        f"{format_number(settings.session_hours)} hours without use.",
+                    )
                 )
-            with st.popover("مدل"):
-                options = list(available_providers(settings))
+            with st.popover(tr("مدل", "Model")):
+                options = {
+                    name: f"{tr(*PROVIDER_NAMES[name])} ({model_of(name, settings)})"
+                    for name in available_providers(settings)
+                }
                 provider = st.radio(
-                    "پاسخ‌دهنده",
+                    tr("پاسخ‌دهنده", "Answers come from"),
                     options,
-                    format_func=lambda name: f"{PROVIDER_NAMES[name]} ({model_of(name, settings)})",
+                    format_func=options.get,
                     key="provider",
                 )
                 share = False
                 if provider == "claude":
                     st.caption(
-                        "Claude ساختار جدول‌ها، بازهٔ عددها و تاریخ‌ها، مقدار ستون‌های دسته‌ای و نتایج "
-                        "تجمیعی را می‌بیند. ستون‌هایی که حساس تشخیص داده شوند بسته‌اند."
+                        tr(
+                            "Claude ساختار جدول‌ها، بازهٔ عددها و تاریخ‌ها، مقدار ستون‌های دسته‌ای و "
+                            "نتایج تجمیعی را می‌بیند. ستون‌هایی که حساس تشخیص داده شوند بسته‌اند.",
+                            "Claude sees the table structure, number and date ranges, category "
+                            "values and summarised results. Columns recognised as sensitive are "
+                            "closed.",
+                        )
                     )
                     share = st.toggle(
-                        "ردیف‌های تکی هم برای Claude فرستاده شود",
+                        tr(
+                            "ردیف‌های تکی هم برای Claude فرستاده شود",
+                            "Send single rows to Claude too",
+                        ),
                         value=settings.share_rows_with_cloud,
                     )
                 else:
                     st.caption(
-                        "داده فقط به سرور Ollama همین برنامه فرستاده می‌شود. "
-                        "پاسخ ممکن است چند دقیقه طول بکشد."
+                        tr(
+                            "داده فقط به سرور Ollama همین برنامه فرستاده می‌شود. "
+                            "پاسخ ممکن است چند دقیقه طول بکشد.",
+                            "Data goes only to the Ollama server this app is set to use. An answer "
+                            "may take a few minutes.",
+                        )
                     )
                 if "claude" not in options:
                     st.caption(
-                        "برای Claude، کلید ANTHROPIC_API_KEY را در فایل ‎~/.ask_sql/.env بنویسید."
+                        tr(
+                            "برای Claude، کلید ANTHROPIC_API_KEY را در فایل "
+                            "‎~/.ask_sql/.env بنویسید.",
+                            "To use Claude, put ANTHROPIC_API_KEY in the file ~/.ask_sql/.env.",
+                        )
                     )
-                if st.button("سنجش توانایی نمودار"):
-                    st.info(chart_ability(provider, model_of(provider, settings)))
+                if st.button(tr("سنجش توانایی نمودار", "Test chart ability"), key="ability"):
+                    with st.spinner(tr("توانایی مدل سنجیده می‌شود", "Testing the model")):
+                        model = model_of(provider, settings)
+                        st.info(chart_ability(provider, model, current_language()))
+            st.button(
+                tr("English", "فارسی"),
+                key="language",
+                on_click=switch_language,
+                args=(tr("en", "fa"),),
+            )
     return database, provider, share
+
+
+def database_name(name: str) -> str:
+    if name == SAMPLE:
+        return tr("دیتابیس نمونه (درمانگاه‌ها)", "Sample database (clinics)")
+    return name
 
 
 def model_of(provider: str, settings: Settings) -> str:
@@ -142,9 +213,10 @@ def add_upload(session: UserSession, uploaded) -> None:
 
 def get_engine(session: UserSession, database: str, provider: str, share: bool) -> ChatEngine:
     state = st.session_state
-    wanted = (database, provider, share)
+    # The path, because the sample is a different file in each language.
+    wanted = (session.databases()[database], provider, share)
     if state.get("engine_for") != wanted:
-        if (state.get("engine_for") or wanted)[0] != database:
+        if (state.get("engine_for") or wanted)[0] != wanted[0]:
             state.turns = []  # a different database is a different conversation
         settings = shared()[0]
         model = create_provider(provider, settings)
@@ -167,8 +239,9 @@ def suggestions(engine: ChatEngine) -> list[tuple[str, str, ChartSpec | None]]:
 def show_suggestions(engine: ChatEngine, title: str, limit: int) -> None:
     items = suggestions(engine)[:limit]
     asked = {question for question, _ in st.session_state.turns}
-    if EXPLORE not in asked:
-        items = [(EXPLORE, "", None), *items[: limit - 1]]
+    explore = tr(*EXPLORE)
+    if explore not in asked:
+        items = [(explore, "", None), *items[: limit - 1]]
     if not items:
         return
     st.html(f'<p class="section">{title}</p>')
@@ -178,8 +251,8 @@ def show_suggestions(engine: ChatEngine, title: str, limit: int) -> None:
             kind = "first" if index == 0 else "more"
             key = f"suggest-{kind}-{turn}-{index}"
             if st.button(blocks.button_label(question), key=key, width="stretch"):
-                if question == EXPLORE:
-                    with st.spinner(STEPS["explore"]):
+                if question == explore:
+                    with st.spinner(tr(*STEPS["explore"])):
                         add_turn(question, engine.explore())
                 answer = engine.run_sql(sql)
                 if chart and answer.outcome:
@@ -208,11 +281,11 @@ def show_answer(index: int, question: str, answer: ChatAnswer) -> None:
     if answer.notes:
         st.html(blocks.notes(answer.notes))
     if answer.sql and answer.sql != question:
-        title = "SQL اجراشده" if answer.outcome else "SQL"
+        title = tr("SQL اجراشده", "SQL that ran") if answer.outcome else "SQL"
         st.html(f'<p class="section">{title}</p>')
         st.code(answer.sql, language="sql", wrap_lines=True)
     if answer.detail:
-        with st.expander("جزئیات فنی"):
+        with st.expander(tr("جزئیات فنی", "Technical details")):
             st.code(answer.detail, language=None, wrap_lines=True)
     st.html(blocks.source(answer))
 
@@ -221,7 +294,7 @@ def show_search(index: int, answer: ChatAnswer) -> None:
     """Each finding with the chart and query that prove it; the first one is open."""
     for number, finding in enumerate(answer.findings):
         st.html(blocks.findings((finding.insight,), first=number == 0))
-        with st.expander("نمودار و SQL", expanded=number == 0):
+        with st.expander(tr("نمودار و SQL", "Chart and SQL"), expanded=number == 0):
             if finding.chart:
                 figure = render(
                     finding.chart, finding.outcome.frame, theme=LIGHT, insights=[finding.insight]
@@ -240,8 +313,8 @@ def show_result(index: int, answer: ChatAnswer, *, with_findings: bool) -> None:
     outcome = answer.outcome
     table = pd.DataFrame(list(outcome.result.rows), columns=outcome.frame.columns)
     if table.size > 1:
-        names = ["نمودار", "داده"] if answer.chart else ["داده"]
-        tabs = st.tabs(names)
+        names = [tr("نمودار", "Chart")] if answer.chart else []
+        tabs = st.tabs([*names, tr("داده", "Data")])
         if answer.chart:
             figure = render(
                 answer.chart, outcome.frame, theme=LIGHT, insights=outcome.analysis.insights
@@ -258,9 +331,11 @@ def show_result(index: int, answer: ChatAnswer, *, with_findings: bool) -> None:
             st.dataframe(table, hide_index=True, key=f"data-{index}")
     analysis = outcome.analysis
     if analysis.insights and with_findings:
-        st.html('<p class="section">یافته‌ها</p>' + blocks.findings(analysis.insights))
+        title = tr("یافته‌ها", "Findings")
+        st.html(f'<p class="section">{title}</p>' + blocks.findings(analysis.insights))
     if analysis.next_steps:
-        st.html('<p class="section">قدم بعدی</p>' + blocks.bullet_list(analysis.next_steps))
+        title = tr("قدم بعدی", "Next steps")
+        st.html(f'<p class="section">{title}</p>' + blocks.bullet_list(analysis.next_steps))
     if analysis.limitations:
         st.html(blocks.notes(list(analysis.limitations)))
 
@@ -269,48 +344,69 @@ def ask(session: UserSession, engine: ChatEngine, text: str) -> None:
     try:
         session.count_question()
     except TooManyQuestions:
-        st.warning("تعداد سؤال‌ها در این دقیقه زیاد است؛ کمی بعد دوباره بپرسید.")
+        st.warning(
+            tr(
+                "تعداد سؤال‌ها در این دقیقه زیاد است؛ کمی بعد دوباره بپرسید.",
+                "Too many questions this minute; ask again shortly.",
+            )
+        )
         return
     st.html(blocks.question(text, is_sql=False))
     st.html(SHOW_LAST_QUESTION, unsafe_allow_javascript=True)
-    with st.status(STEPS["plan"]) as status:
-        answer = engine.ask(text, on_step=lambda step: status.update(label=STEPS[step]))
+    with st.status(tr(*STEPS["plan"])) as status:
+        answer = engine.ask(text, on_step=lambda step: status.update(label=tr(*STEPS[step])))
     add_turn(text, answer)
 
 
 def main() -> None:
     st.set_page_config(page_title="Ask SQL", layout="centered", initial_sidebar_state="collapsed")
-    st.html(CSS)
     settings, manager = shared()
+    choose_language(settings)
+    st.html(css())
     session = current_session(manager)
     database, provider, share = header(settings, session)
     if database is None:
         st.html(
-            '<section class="opening"><h1>هنوز دیتابیسی وصل نیست</h1><p>از دکمهٔ «دیتابیس» یک فایل '
-            "SQLite اضافه کنید تا ساختار آن شناخته شود.</p></section>"
+            '<section class="opening">'
+            + tr(
+                "<h1>هنوز دیتابیسی وصل نیست</h1><p>از دکمهٔ «دیتابیس» یک فایل SQLite اضافه کنید تا "
+                "ساختار آن شناخته شود.</p>",
+                "<h1>No database is connected yet</h1><p>Use the Database button to add a SQLite "
+                "file; its structure is worked out for you.</p>",
+            )
+            + "</section>"
         )
         return
     try:
         engine = get_engine(session, database, provider, share)
     except DatabaseError:
-        st.error("این دیتابیس خوانده نشد. فایل دیگری انتخاب کنید.")
+        st.error(
+            tr(
+                "این دیتابیس خوانده نشد. فایل دیگری انتخاب کنید.",
+                "This database could not be read. Choose another file.",
+            )
+        )
         return
 
     turns = st.session_state.turns
     if turns:
         for index, (question, answer) in enumerate(turns):
             show_answer(index, question, answer)
-        show_suggestions(engine, "سؤال‌های پیشنهادی", 3)
+        show_suggestions(engine, tr("سؤال‌های پیشنهادی", "Suggested questions"), 3)
         if st.session_state.pop("show_from_start", False):
             st.html(SHOW_LAST_QUESTION, unsafe_allow_javascript=True)
     else:
         st.html(blocks.opening(engine.owner_workspace.schema))
-        show_suggestions(engine, "از اینجا شروع کنید", 6)
+        show_suggestions(engine, tr("از اینجا شروع کنید", "Start here"), 6)
     progress = st.container()
     # Inside a container the input does not make Streamlit scroll to the end on its own;
     # the style sheet keeps it at the bottom of the window.
     with st.container(key="ask"):
-        text = st.chat_input("سؤال یا SQL خود را بنویسید", max_chars=4000, submit_mode="disable")
+        text = st.chat_input(
+            tr("سؤال یا SQL خود را بنویسید", "Type a question or SQL"),
+            max_chars=4000,
+            submit_mode="disable",
+        )
     if text:
         with progress:
             ask(session, engine, text)

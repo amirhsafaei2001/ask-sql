@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask SQL: پرسش از دیتابیس به زبان فارسی، بدون نوشتن SQL</title>
+<meta name="description" content="برنامهٔ رایگان و متن‌باز برای پرسش از دیتابیس SQLite به زبان فارسی. سؤال شما را به SQL امن تبدیل می‌کند و پاسخ، نمودار و خود کوئری را نشان می‌دهد. با Ollama، Claude و MCP.">
+<link rel="canonical" href="https://amirhsafaei2001.github.io/ask-sql/fa/">
+<link rel="alternate" hreflang="en" href="https://amirhsafaei2001.github.io/ask-sql/">
+<link rel="alternate" hreflang="fa" href="https://amirhsafaei2001.github.io/ask-sql/fa/">
+<link rel="alternate" hreflang="x-default" href="https://amirhsafaei2001.github.io/ask-sql/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ask SQL">
+<meta property="og:locale" content="fa_IR">
+<meta property="og:title" content="Ask SQL: پرسش از دیتابیس به زبان فارسی، بدون نوشتن SQL">
+<meta property="og:description" content="برنامهٔ رایگان و متن‌باز برای پرسش از دیتابیس SQLite به زبان فارسی. سؤال شما را به SQL امن تبدیل می‌کند و پاسخ، نمودار و خود کوئری را نشان می‌دهد. با Ollama، Claude و MCP.">
+<meta property="og:url" content="https://amirhsafaei2001.github.io/ask-sql/fa/">
+<meta property="og:image" content="https://amirhsafaei2001.github.io/ask-sql/assets/card-fa.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/Vazirmatn.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "Ask SQL",
+ "description": "برنامهٔ رایگان و متن‌باز برای پرسش از دیتابیس SQLite به زبان فارسی. سؤال شما را به SQL امن تبدیل می‌کند و پاسخ، نمودار و خود کوئری را نشان می‌دهد. با Ollama، Claude و MCP.",
+ "url": "https://amirhsafaei2001.github.io/ask-sql/fa/",
+ "image": "https://amirhsafaei2001.github.io/ask-sql/assets/app-fa.jpg",
+ "applicationCategory": "BusinessApplication",
+ "operatingSystem": "Windows, macOS, Linux",
+ "inLanguage": [
+  "en",
+  "fa"
+ ],
+ "isAccessibleForFree": true,
+ "license": "https://github.com/amirhsafaei2001/ask-sql/blob/main/LICENSE",
+ "sameAs": "https://github.com/amirhsafaei2001/ask-sql",
+ "downloadUrl": "https://amirhsafaei2001.github.io/ask-sql/fa/#install",
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "USD"
+ },
+ "author": {
+  "@type": "Person",
+  "name": "Amir.H.Safaei",
+  "url": "https://github.com/amirhsafaei2001"
+ }
+}
+</script>
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="#top" dir="ltr"><i aria-hidden="true"></i>Ask SQL</a>
+  <nav>
+    <a href="#install">نصب</a>
+    <a class="wide" href="#questions">سؤال‌ها</a>
+    <a href="https://github.com/amirhsafaei2001/ask-sql">GitHub</a>
+    <a id="lang" href="../" lang="en" hreflang="en">English</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <h1><small>پرسش از دیتابیس به زبان فارسی، بدون نوشتن SQL</small> این جدول چیزی را پنهان کرده است.</h1>
+    <p class="lead">تعداد نوبت‌های شش درمانگاه در ۲۴ ماه، هر خانه یک عدد. خانهٔ عجیب را با چشم پیدا کنید و رویش بزنید، یا فقط بپرسید.</p>
+    <div class="asks" id="asks">
+      <button type="button" data-view="odd">چیز غیرعادی هست؟</button>
+      <button type="button" data-view="busy">کدام درمانگاه شلوغ‌تر است؟</button>
+      <button type="button" data-view="season">کدام ماه‌ها شلوغ‌ترند؟</button>
+      <button type="button" data-view="wipe">همهٔ داده‌ها را پاک کن</button>
+    </div>
+    <div class="stage" id="stage" dir="ltr" aria-hidden="true"></div>
+    <div class="reply">
+      <p id="answer" aria-live="polite"></p>
+      <pre id="sql" dir="ltr" aria-hidden="true"></pre>
+      <button type="button" id="reset" hidden>جدول را دوباره نشان بده</button>
+    </div>
+  </section>
+
+  <section class="what">
+    <h2>Ask SQL چیست؟</h2>
+    <p>Ask SQL یک تحلیلگر دادهٔ رایگان و متن‌باز برای دیتابیس SQLite است. سؤالتان را به فارسی یا انگلیسی می‌نویسید؛ برنامه آن را به یک کوئری SQL تبدیل می‌کند، فقط‌خواندنی روی فایل شما اجرا می‌کند و پاسخ، نمودار و SQL را نشان می‌دهد. روی رایانهٔ خودتان، با مدل محلی Ollama یا با Claude کار می‌کند و سرور MCP هم هست.</p>
+  </section>
+
+  <section class="run" id="install">
+    <h2>نصب Ask SQL با یک خط</h2>
+    <div class="os" role="group">
+      <button type="button" data-os="win">Windows</button>
+      <button type="button" data-os="nix">macOS و Linux</button>
+    </div>
+    <div class="line" dir="ltr">
+      <code data-for="win">powershell -c &quot;irm https://amirhsafaei2001.github.io/ask-sql/install.ps1 | iex&quot;</code>
+      <code data-for="nix">curl -fsSL https://amirhsafaei2001.github.io/ask-sql/install.sh | sh</code>
+      <button type="button" id="copy" dir="auto">کپی</button>
+    </div>
+    <p><span data-for="win">آن را در PowerShell یا Command Prompt بچسبانید.</span><span data-for="nix">آن را در ترمینال بچسبانید.</span> پایتون لازم را خودش می‌آورد و برنامه را با یک دیتابیس نمونه در مرورگر باز می‌کند. دسترسی مدیر لازم نیست. دفعهٔ بعد فقط بنویسید <code dir="ltr">ask-sql</code>.</p>
+  </section>
+
+  <section class="clause">
+    <h2><b dir="ltr">SELECT</b> پاسخی که می‌شود بررسی‌اش کرد</h2>
+    <div class="body">
+      <p>هر پاسخ با مدرکش می‌آید: یک جمله، نموداری مناسب داده، یافته‌ها به ترتیب اهمیت، و SQL اجراشده.</p>
+      <img src="../assets/app-fa.jpg" width="1000" height="860" loading="lazy" alt="پاسخ Ask SQL به «مهم‌ترین نکته‌های این داده‌ها چیست؟»: افت ۷۷٪ نوبت‌های یک درمانگاه با نمودار خطی">
+    </div>
+  </section>
+
+  <section class="clause">
+    <h2><b dir="ltr">FROM</b> فایل SQLite خودتان</h2>
+    <div class="body">
+      <p>فایل ‎.db یا ‎.sqlite را از منوی «دیتابیس» اضافه کنید. جدول‌ها، رابطه‌ها و معنای ستون‌ها خودکار شناخته می‌شود، حتی اگر کلید خارجی تعریف نشده باشد. نام فارسی، تاریخ شمسی و زمان یونیکس را هم می‌شناسد.</p>
+      <p>برای سؤال آزاد، یک مدل محلی را از راه Ollama وصل کنید یا از Claude با کلید API کمک بگیرید. کاوش خودکار، سؤال‌های پیشنهادی و SQL خودتان مدل نمی‌خواهد.</p>
+    </div>
+  </section>
+
+  <section class="clause">
+    <h2><b dir="ltr">WHERE</b> داده‌های شما تغییر نمی‌کند</h2>
+    <dl class="body rules">
+      <div><dt dir="ltr">statement = 'SELECT'</dt><dd>فقط یک دستور SELECT رد می‌شود.</dd></div>
+      <div><dt dir="ltr">file IS read_only</dt><dd>فایل فقط‌خواندنی باز می‌شود؛ حتی اگر بررسی‌ها اشتباه کنند، داده تغییر نمی‌کند.</dd></div>
+      <div><dt dir="ltr">column IN allowed</dt><dd>جدول، ستون و تابعی که در فهرست نباشد رد می‌شود.</dd></div>
+      <div><dt dir="ltr">seconds &lt;= 10 AND rows &lt;= 1000</dt><dd>کوئری بی‌پایان متوقف می‌شود.</dd></div>
+      <div><dt dir="ltr">phone NOT IN prompt</dt><dd>ستون‌هایی که شخصی تشخیص داده شوند برای مدل ابری بسته‌اند.</dd></div>
+    </dl>
+  </section>
+
+  <section class="clause" id="questions">
+    <h2><b dir="ltr">HAVING</b> سؤال‌های پرتکرار</h2>
+    <div class="body faq">
+      <h3>چطور بدون نوشتن SQL از دیتابیس سؤال بپرسم؟</h3>
+      <p>Ask SQL را با همان یک خط نصب کنید، فایل SQLite را از منوی «دیتابیس» اضافه کنید و سؤالتان را به فارسی بنویسید. مدل یک SELECT می‌نویسد، برنامه آن را بررسی و اجرا می‌کند و نتیجه را با نمودار و خود SQL نشان می‌دهد.</p>
+      <h3>فارسی را واقعاً می‌فهمد؟</h3>
+      <p>رابط، یافته‌ها، عددها و نمودارها فارسی و راست‌به‌چپ‌اند و تاریخ شمسی شناخته می‌شود. فهم خود سؤال به مدل بستگی دارد: در آزمون فارسی ما، Claude Sonnet 5.6 پس از داوری از ۲۰ سؤال ۱۹ پاسخ درست داد.</p>
+      <h3>می‌شود با هوش مصنوعی محلی و بدون ارسال داده استفاده کرد؟</h3>
+      <p>بله. با Ollama سؤال و داده روی رایانهٔ خودتان می‌ماند. مدل را با دقت انتخاب کنید: مدل کوچک llama3.1:8b از ۱۹ سؤال به ۵ تا درست جواب داد؛ پیش از تکیه بر پاسخ، SQL آن را بررسی کنید.</p>
+      <h3>اگر هوش مصنوعی اشتباه کند، داده‌ام پاک می‌شود؟</h3>
+      <p>خیر. مدل فقط متن پیشنهاد می‌دهد. برنامه فقط یک SELECT را می‌پذیرد، دسترسی به جدول و ستون و تابع را محدود می‌کند و فایل را فقط‌خواندنی باز می‌کند. اگر بگویید «همه‌چیز را پاک کن»، رد می‌کند.</p>
+      <h3>بدون مدل هوش مصنوعی چه کاری انجام می‌دهد؟</h3>
+      <p>روی «مهم‌ترین نکته‌های این داده‌ها چیست؟» بزنید. روی دیتابیس نمونه ۹۶ کوئری اجرا کرد، نتیجه‌ها را با آمار سنجید و ۷ یافته را رتبه‌بندی کرد؛ مثل افت ۷۷٪ نوبت‌های یک درمانگاه.</p>
+      <h3>به کلاینت‌های MCP وصل می‌شود؟</h3>
+      <p>بله. پس از نصب، دستور <code dir="ltr">ask-sql-mcp</code> را به کلاینت MCP خود اضافه کنید. کلاینت می‌تواند ساختار دیتابیس را بخواند، کوئری فقط‌خواندنی اجرا کند و نمودار بکشد.</p>
+      <h3>از PostgreSQL، MySQL یا فایل CSV هم پشتیبانی می‌کند؟</h3>
+      <p>هنوز نه. فعلاً فقط فایل SQLite را می‌خواند.</p>
+      <h3>رایگان است؟</h3>
+      <p>بله. کد با مجوز MIT منتشر شده است. اجرای Ollama روی رایانهٔ خودتان هزینه‌ای ندارد؛ اگر Claude را انتخاب کنید، هزینهٔ API با حساب خودتان در Anthropic است.</p>
+    </div>
+  </section>
+
+  <section class="clause">
+    <h2><b dir="ltr">ORDER BY</b> آنچه مهم‌تر است</h2>
+    <div class="body">
+      <ol class="ranked">
+        <li>افت ۷۷٪ نوبت‌های درمانگاه سپید در ژوئیهٔ ۲۰۲۵</li>
+        <li>رضایت با طولانی‌شدن انتظار از ۴٫۶ به ۲٫۵ می‌رسد</li>
+        <li>غیبت با رزرو زودتر از ۵٪ به ۴۲٪ می‌رسد</li>
+      </ol>
+      <p>بپرسید «چه نکته‌ای را متوجه نشده‌ام؟» تا خودش ده‌ها کوئری اجرا کند، نتیجه را بسنجد و رتبه‌بندی کند. عددها از آمار می‌آیند. روی ده دیتابیس کاملاً تصادفی چیزی گزارش نکرد.</p>
+    </div>
+  </section>
+
+  <section class="clause">
+    <h2><b dir="ltr">LIMIT</b> آنچه هنوز نمی‌تواند</h2>
+    <ul class="body limits">
+        <li>فقط SQLite را می‌خواند؛ PostgreSQL و MySQL هنوز پشتیبانی نمی‌شوند.</li>
+        <li>مدل مهم است. در آزمون ۲۰ سؤالی فارسی، Claude Sonnet 5.6 پس از داوری ۱۹ پاسخ درست داشت (نمرهٔ خودکار ۱۷). مدل کوچک محلی llama3.1:8b از ۱۹ سؤال به ۵ تا درست جواب داد. <a href="https://github.com/amirhsafaei2001/ask-sql/blob/main/reports/step-08.md">گزارش کامل</a> ردشده‌ها را هم دارد.</li>
+        <li>گفت‌وگوها ذخیره نمی‌شوند.</li>
+        <li>صفحهٔ ورود ندارد؛ پیش از بازکردن روی اینترنت یکی جلویش بگذارید.</li>
+    </ul>
+  </section>
+
+  <section class="end">
+    <b dir="ltr" aria-hidden="true">;</b>
+    <p>کوئری همین‌جا تمام می‌شود. <a href="#install">آن را روی دادهٔ خودتان اجرا کنید</a> یا <a href="https://github.com/amirhsafaei2001/ask-sql">کد را در GitHub بخوانید</a>.</p>
+  </section>
+</main>
+<footer>ساختهٔ Amir.H.Safaei. دادهٔ نمونه ساختگی است. مجوز MIT. فونت: وزیرمتن.</footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

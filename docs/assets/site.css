@@ -9,7 +9,6 @@
 html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
 body { margin: 0; color: var(--ink); background: #fff; font: 400 1.05rem/1.7 Vazirmatn, Tahoma, sans-serif; }
 html[lang="fa"] body { line-height: 1.95; }
-html[lang="fa"] [lang="en"], html[lang="en"] [lang="fa"] { display: none; }
 a { color: var(--select); text-underline-offset: 0.2em; }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--select); outline-offset: 3px; }
@@ -26,12 +25,13 @@ h1, h2, p, ul, ol, dl, dd, pre { margin: 0; }
 nav { display: flex; align-items: center; gap: 1.4rem; }
 nav a { color: var(--ink); text-decoration: none; }
 nav a:hover { color: var(--select); text-decoration: underline; }
-#lang { background: none; border: 1px solid var(--line); padding: 0.25rem 0.8rem; }
+#lang { color: inherit; text-decoration: none; background: none; border: 1px solid var(--line); padding: 0.25rem 0.8rem; }
 #lang:hover { border-color: var(--select); }
 
 .hero { padding: 3rem var(--edge) 2.5rem; }
 h1 { font-size: clamp(2.1rem, 5.6vw, 4rem); font-weight: 800; line-height: 1.25; }
 html[lang="fa"] h1 { line-height: 1.5; }
+h1 small { display: block; font-size: clamp(1.05rem, 2.2vw, 1.4rem); font-weight: 650; line-height: 1.6; color: var(--select); }
 .lead { max-width: 40rem; margin-block: 0.6rem 1.6rem; color: var(--muted); font-size: 1.15rem; }
 .asks { display: flex; flex-wrap: wrap; gap: 0.7rem 0.8rem; margin-block-end: 1.6rem; }
 .asks button { position: relative; background: #fff; border: 2px solid var(--line); padding: 0.45rem 0.95rem; font-weight: 600; }
@@ -60,6 +60,8 @@ html[lang="fa"] h1 { line-height: 1.5; }
 #sql:empty { display: none; }
 #reset { justify-self: start; background: none; border: 0; padding: 0; color: var(--select); text-decoration: underline; text-underline-offset: 0.2em; }
 
+.what { padding: 0 var(--edge) 3rem; }
+.what p { max-width: 46rem; margin-block-start: 0.5rem; font-size: 1.12rem; }
 .run { background: var(--plane); padding: 3rem var(--edge); }
 h2 { font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 750; line-height: 1.5; }
 .os { display: flex; gap: 1.2rem; margin-block: 1rem 0.7rem; }
@@ -85,6 +87,11 @@ html[lang="fa"] .clause h2 b { text-align: right; }
 .rules div:first-child { padding-block-start: 0; }
 .rules dt { font: 600 0.98rem/1.7 var(--mono); text-align: start; }
 html[lang="fa"] .rules dt { text-align: right; }
+.faq { max-width: 44rem; }
+.faq h3 { margin: 1.8rem 0 0.3rem; font-size: 1.12rem; font-weight: 700; line-height: 1.6; }
+.faq h3:first-child { margin-block-start: 0; }
+.faq p + p { margin-block-start: 0; }
+.faq code { font: 600 0.92em var(--mono); }
 .ranked { list-style: none; padding: 0; margin-block-end: 1.6rem; }
 .ranked li { position: relative; padding-inline-start: 2.4rem; margin-block-end: 0.7rem; font-weight: 650; }
 .ranked li::before { content: ""; position: absolute; inset-inline-start: 0; top: 0.35em; width: 22px; height: 22px; background: var(--alert); }
@@ -102,6 +109,7 @@ footer { padding: 1.2rem var(--edge); background: var(--plane); color: var(--mut
 @media (max-width: 760px) {
   .top { padding-block: 0.6rem; }
   nav { gap: 0.9rem; font-size: 0.95rem; }
+  nav .wide { display: none; }
   .hero { padding-block: 2rem; }
   .reply, .clause { grid-template-columns: minmax(0, 1fr); }
   .clause { padding-block: 2.4rem; }

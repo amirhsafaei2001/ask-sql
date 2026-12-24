@@ -4,7 +4,9 @@ A question sits in a frame with a small corner handle, like the active cell of a
 same handle, in three sizes, ranks the findings. Everything else stays quiet.
 """
 
-CSS = """
+from ask_sql.text import current_language
+
+_CSS = """
 <style>
 @font-face {
   font-family: Vazirmatn;
@@ -14,9 +16,10 @@ CSS = """
 }
 :root {
   --ink: #17212b; --muted: #55626f; --line: #d5dce3; --plane: #eef1f4;
+  --dir: rtl; --start: right;
   --select: #006b6e; --select-wash: #e6f2f2; --alert: #b3263a; --alert-wash: #fbecee;
 }
-.stApp { direction: rtl; line-height: 1.8; }
+.stApp { direction: var(--dir); line-height: 1.8; }
 .stApp, .stApp button, .stApp input, .stApp textarea { font-family: Vazirmatn, Tahoma, sans-serif; }
 [data-testid="stHeader"], [data-testid="stDecoration"], [data-testid="stToolbar"] { display: none; }
 [data-testid="stMainBlockContainer"] { max-width: 880px; padding: 0.5rem 1.5rem 0; }
@@ -36,10 +39,10 @@ div:has(> .st-key-header) { position: sticky; top: 0; z-index: 50; background: #
 
 div:has(> .st-key-ask) { position: sticky; bottom: 0; z-index: 40; background: #fff;
   padding-block: 0.6rem 1rem; }
-[data-testid="stPopoverBody"] { direction: rtl; }
+[data-testid="stPopoverBody"] { direction: var(--dir); }
 [data-testid="stPopoverBody"] p { line-height: 1.8; }
 
-/* Streamlit has no setting for the uploader's English text. */
+/* Streamlit has no setting for the uploader's text. */
 [data-testid="stFileUploaderDropzone"] small,
 [data-testid="stFileUploaderDropzoneInstructions"] { display: none; }
 [data-testid="stFileUploaderDropzone"] button p { font-size: 0; }
@@ -56,7 +59,7 @@ div:has(> .st-key-ask) { position: sticky; bottom: 0; z-index: 40; background: #
 .opening ul.sheet li { border-block-end: 1px solid var(--line);
   border-inline-end: 1px solid var(--line); padding: 0.45rem 0.7rem; margin: 0; min-width: 0; }
 .sheet bdi { display: block; font-weight: 600; font-size: 0.86rem; overflow: hidden;
-  text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+  text-align: var(--start); text-overflow: ellipsis; white-space: nowrap; }
 .sheet small { color: var(--muted); font-size: 0.78rem; }
 .section { font-size: 0.95rem; font-weight: 700; color: var(--ink); margin: 0 0 0.35rem; }
 
@@ -69,19 +72,19 @@ div:has(> .st-key-ask) { position: sticky; bottom: 0; z-index: 40; background: #
 [class*="st-key-suggest-"] button p { font-size: 0.95rem; line-height: 1.7; text-align: start; }
 [class*="st-key-suggest-first"] button { border: 2px solid var(--select); position: relative;
   padding: 0.75rem 0.9rem; margin-block-end: 0.35rem; }
-[class*="st-key-suggest-first"] button::after { content: ""; position: absolute; left: -5px;
-  bottom: -5px; width: 9px; height: 9px; background: var(--select); border: 1.5px solid #fff; }
+[class*="st-key-suggest-first"] button::after { content: ""; position: absolute;
+  inset-inline-end: -5px; bottom: -5px; width: 9px; height: 9px;
+  background: var(--select); border: 1.5px solid #fff; }
 [class*="st-key-suggest-first"] button p { font-size: 1.05rem; font-weight: 650; }
 
 /* A turn */
 .question { position: relative; scroll-margin-top: 5.5rem; border: 2px solid var(--select);
   padding: 0.6rem 0.9rem;
   margin: 1.8rem 0 0.9rem; font-weight: 650; font-size: 1.05rem; overflow-wrap: anywhere; }
-.question::after { content: ""; position: absolute; left: -6px; bottom: -6px; width: 9px;
-  height: 9px; background: var(--select); border: 1.5px solid #fff; }
+.question::after { content: ""; position: absolute; inset-inline-end: -6px; bottom: -6px;
+  width: 9px; height: 9px; background: var(--select); border: 1.5px solid #fff; }
 .question.code { direction: ltr; text-align: left; font: 500 0.88rem/1.7 Consolas, Menlo, monospace;
   white-space: pre-wrap; }
-.question.code::after { left: auto; right: -6px; }
 .answer { font-size: 1.08rem; line-height: 1.95; margin: 0 0 0.6rem; max-width: 42rem;
   overflow-wrap: anywhere; }
 .warning { background: var(--alert-wash); color: #7d1526; padding: 0.55rem 0.9rem; font-weight: 600;
@@ -107,7 +110,8 @@ div:has(> .st-key-ask) { position: sticky; bottom: 0; z-index: 40; background: #
 [data-testid="stTabs"] [role="tab"] p { font-size: 0.92rem; }
 /* The frame around the box already shows focus. */
 [data-testid="stChatInput"] textarea:focus-visible { outline: none; }
-[data-testid="stChatInput"] textarea { direction: rtl; unicode-bidi: plaintext; text-align: start; }
+[data-testid="stChatInput"] textarea { direction: var(--dir); unicode-bidi: plaintext;
+  text-align: start; }
 
 @media (max-width: 640px) {
   [data-testid="stMainBlockContainer"] { padding: 0.25rem 0.9rem 0; }
@@ -117,3 +121,12 @@ div:has(> .st-key-ask) { position: sticky; bottom: 0; z-index: 40; background: #
 }
 </style>
 """
+
+
+def css() -> str:
+    """The style sheet for the current language."""
+    if current_language() == "fa":
+        return _CSS
+    return _CSS.replace("--dir: rtl; --start: right;", "--dir: ltr; --start: left;").replace(
+        "انتخاب فایل", "Choose a file"
+    )

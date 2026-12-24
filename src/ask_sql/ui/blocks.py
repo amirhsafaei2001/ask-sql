@@ -6,7 +6,7 @@ import re
 from ask_sql.analysis import Insight
 from ask_sql.chat import ChatAnswer
 from ask_sql.db import Schema
-from ask_sql.text import fa_number
+from ask_sql.text import PERSIAN, count_of, format_number, tr
 
 ALERTS = {"anomaly", "outlier", "constant"}
 WORDMARK = '<div class="wordmark"><i aria-hidden="true"></i>Ask SQL</div>'
@@ -15,6 +15,8 @@ _FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 def fa_digits(text: str) -> str:
     """Persian digits in Persian prose; names such as Q1 or llama3 keep theirs."""
+    if not PERSIAN.search(text):
+        return text
     return re.sub(r"(?<![A-Za-z0-9_])\d[\d,.]*(?![A-Za-z_])", lambda m: _persian(m[0]), text)
 
 
@@ -41,18 +43,27 @@ def opening(schema: Schema) -> str:
         f"<small>{_size(t)}</small></li>"
         for t in tables[:24]
     )
-    links = f" و {fa_number(len(schema.relationships))} رابطه" if schema.relationships else ""
+    count, linked = len(schema.tables), len(schema.relationships)
+    links = tr(f" و {format_number(linked)} رابطه", f" and {count_of(linked, 'relationship')}")
+    links = links if linked else ""
+    heading = tr("از این داده‌ها چه می‌خواهید بدانید؟", "What do you want to know from this data?")
+    intro = tr(
+        f"{format_number(count)} جدول{links} شناخته شد. سؤال را به زبان خودتان بنویسید یا SQL "
+        "وارد کنید.",
+        f"{count_of(count, 'table')}{links} found. Ask in your own words or enter SQL.",
+    )
     return (
-        '<section class="opening"><h1>از این داده‌ها چه می‌خواهید بدانید؟</h1>'
-        f"<p>{fa_number(len(schema.tables))} جدول{links} شناخته شد. سؤال را به زبان خودتان "
-        f'بنویسید یا SQL وارد کنید.</p><ul class="sheet">{cells}</ul></section>'
+        f'<section class="opening"><h1>{heading}</h1><p>{intro}</p>'
+        f'<ul class="sheet">{cells}</ul></section>'
     )
 
 
 def _size(table) -> str:
     if table.kind == "view":
-        return "نما"
-    return "نامشخص" if table.row_count is None else f"{fa_number(table.row_count)} ردیف"
+        return tr("نما", "view")
+    if table.row_count is None:
+        return tr("نامشخص", "unknown")
+    return tr(f"{format_number(table.row_count)} ردیف", count_of(table.row_count, "row"))
 
 
 def question(text: str, *, is_sql: bool) -> str:
@@ -93,17 +104,34 @@ def notes(lines: list[str]) -> str:
 
 
 def source(answer: ChatAnswer) -> str:
-    parts = [f"مدل <bdi>{_text(answer.model)}</bdi>" if answer.model else "بدون استفاده از مدل"]
+    model = f"<bdi>{_text(answer.model)}</bdi>"
+    parts = [
+        tr(f"مدل {model}", f"Model {model}")
+        if answer.model
+        else tr("بدون استفاده از مدل", "No model used")
+    ]
     if answer.outcome:
         rows = len(answer.outcome.result.rows)
-        more = "، بریده‌شده در سقف ردیف" if answer.outcome.result.truncated else ""
-        parts.append(f"{fa_number(rows)} ردیف{more}")
-    seconds = fa_number(round(answer.seconds)) if answer.seconds >= 1 else "کمتر از یک"
-    parts.append(f"{seconds} ثانیه")
+        parts.append(tr(f"{format_number(rows)} ردیف", count_of(rows, "row")))
+        if answer.outcome.result.truncated:
+            parts.append(tr("بریده‌شده در سقف ردیف", "cut at the row limit"))
+    seconds = round(answer.seconds)
+    parts.append(
+        tr(f"{format_number(seconds)} ثانیه", count_of(seconds, "second"))
+        if answer.seconds >= 1
+        else tr("کمتر از یک ثانیه", "under a second")
+    )
     if answer.attempts > 1:
-        parts.append("با یک بار اصلاح خودکار")
-    line = f'<p class="source">{"، ".join(parts)}</p>'
+        parts.append(tr("با یک بار اصلاح خودکار", "corrected once automatically"))
+    line = f'<p class="source">{tr("، ", ", ").join(parts)}</p>'
     if answer.outcome and (answer.model or "").startswith("ollama/"):
         # In the acceptance test the small local model was often wrong without any sign of it.
-        line += notes(["مدل محلی زیاد اشتباه می‌کند؛ پیش از استفاده، SQL را بررسی کنید."])
+        line += notes(
+            [
+                tr(
+                    "مدل محلی زیاد اشتباه می‌کند؛ پیش از استفاده، SQL را بررسی کنید.",
+                    "The local model is often wrong; check the SQL before you use the answer.",
+                )
+            ]
+        )
     return line

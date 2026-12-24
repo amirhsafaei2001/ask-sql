@@ -12,7 +12,7 @@ from itertools import combinations
 import numpy as np
 import pandas as pd
 
-from ask_sql.text import fa_number, fa_percent, fa_period, isolate
+from ask_sql.text import count_of, format_number, format_percent, format_period, isolate, tr
 
 from .frame import Kind, column_kinds, is_monthly
 
@@ -22,8 +22,10 @@ ANOMALY_Z = 5.0
 OUTLIER_Z = 6.0
 MIN_CHANGE = 0.05
 MONTHS = (
-    *("ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن"),
-    *("ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"),
+    *(("ژانویه", "January"), ("فوریه", "February"), ("مارس", "March"), ("آوریل", "April")),
+    *(("مه", "May"), ("ژوئن", "June"), ("ژوئیه", "July"), ("اوت", "August")),
+    *(("سپتامبر", "September"), ("اکتبر", "October"), ("نوامبر", "November")),
+    ("دسامبر", "December"),
 )
 
 
@@ -117,7 +119,7 @@ def _time_insights(frame, time, number, group) -> list[Insight]:
 
 
 def _of(name: object) -> str:
-    return f" در {isolate(name)}" if name is not None else ""
+    return f" {tr('در', 'in')} {isolate(name)}" if name is not None else ""
 
 
 def _anomalies(times, values, number, name) -> list[Insight]:
@@ -137,17 +139,24 @@ def _anomalies(times, values, number, name) -> list[Insight]:
         if abs(change) < 0.15 or np.mean(values == values[i]) >= 0.5:
             continue  # small, or simply the usual value next to unusual ones
         monthly = is_monthly(times)
-        when = fa_period(times.iloc[i], monthly=monthly)
-        word = "افت" if residual[i] < 0 else "جهش"
-        amount = f" {fa_percent(abs(change))}" if math.isfinite(change) else ""
+        when = format_period(times.iloc[i], monthly=monthly)
+        word = tr("افت", "drop") if residual[i] < 0 else tr("جهش", "jump")
+        amount = f" {format_percent(abs(change))}" if math.isfinite(change) else ""
         found.append(
             Insight(
                 "anomaly",
                 # The first or last period is often just incomplete.
                 0.45 if i in (0, n - 1) else min(1.0, 0.7 + abs(residual[i]) / spread / 100),
-                f"{word}{amount} {isolate(number)}{_of(name)} در {when}",
-                f"مقدار {fa_number(values[i])} ثبت شده؛ دوره‌های مجاور حدود "
-                f"{fa_number(expected[i])} بوده‌اند.",
+                tr(
+                    f"{word}{amount} {isolate(number)}{_of(name)} در {when}",
+                    f"{isolate(number)}{_of(name)}:{amount} {word} in {when}",
+                ),
+                tr(
+                    f"مقدار {format_number(values[i])} ثبت شده؛ دوره‌های مجاور حدود "
+                    f"{format_number(expected[i])} بوده‌اند.",
+                    f"The value is {format_number(values[i])}; the periods around it are about "
+                    f"{format_number(expected[i])}.",
+                ),
                 {
                     "series": name,
                     "time": times.iloc[i],
@@ -155,7 +164,10 @@ def _anomalies(times, values, number, name) -> list[Insight]:
                     "value": float(values[i]),
                     "expected": float(expected[i]),
                 },
-                "این نقطه در ابتدا یا انتهای بازه است و شاید دادهٔ آن دوره کامل نباشد."
+                tr(
+                    "این نقطه در ابتدا یا انتهای بازه است و شاید دادهٔ آن دوره کامل نباشد.",
+                    "This is the first or last period, so its data may be incomplete.",
+                )
                 if i in (0, n - 1)
                 else None,
             )
@@ -180,15 +192,22 @@ def _season(times, values, number, name) -> Insight | None:
         return None
     calendar = times.dt.month.to_numpy()[-12:]
     peaks = sorted(int(m) for m, level in zip(calendar, shape, strict=True) if level > 1 + lift / 2)
-    listed = " و ".join(MONTHS[m - 1] for m in peaks)
+    listed = tr(" و ", " and ").join(tr(*MONTHS[m - 1]) for m in peaks)
     return Insight(
         "season",
         min(1.0, 0.6 + lift / 5),
-        f"الگوی فصلی {isolate(number)}{_of(name)}",
-        f"اوج در هر دو سال در {listed} تکرار شده و تا {fa_percent(lift)} "
-        "بالاتر از میانگین سال است.",
+        tr(
+            f"الگوی فصلی {isolate(number)}{_of(name)}",
+            f"Seasonal pattern: {isolate(number)}{_of(name)}",
+        ),
+        tr(
+            f"اوج در هر دو سال در {listed} تکرار شده و تا {format_percent(lift)} "
+            "بالاتر از میانگین سال است.",
+            f"It peaks in {listed} in both years, up to {format_percent(lift)} above the "
+            "yearly average.",
+        ),
         {"series": name, "column": number, "peak_months": peaks, "lift": float(lift)},
-        "فقط دو سال آخر مقایسه شده است.",
+        tr("فقط دو سال آخر مقایسه شده است.", "Only the last two years were compared."),
     )
 
 
@@ -210,14 +229,22 @@ def _trend(times, values, number, name) -> Insight | None:
     if p > 0.005 or abs(change) < MIN_CHANGE or (change > 0) != (slope > 0):
         return None
     monthly = is_monthly(times)
-    size = f" حدود {fa_percent(abs(change))}" if math.isfinite(change) else ""
+    size = (
+        f" {tr('حدود', 'by about')} {format_percent(abs(change))}" if math.isfinite(change) else ""
+    )
+    first = format_period(times.iloc[0], monthly=monthly)
+    final = format_period(times.iloc[-1], monthly=monthly)
     return Insight(
         "trend",
         0.4 + 0.4 * abs(balance) / (n * (n - 1) / 2),
-        f"روند {'صعودی' if slope > 0 else 'نزولی'} {isolate(number)}{_of(name)}",
-        f"از {fa_period(times.iloc[0], monthly=monthly)} تا "
-        f"{fa_period(times.iloc[-1], monthly=monthly)}{size} "
-        f"{'افزایش' if slope > 0 else 'کاهش'} دیده می‌شود.",
+        tr(
+            f"روند {'صعودی' if slope > 0 else 'نزولی'} {isolate(number)}{_of(name)}",
+            f"{'Upward' if slope > 0 else 'Downward'} trend: {isolate(number)}{_of(name)}",
+        ),
+        tr(
+            f"از {first} تا {final}{size} {'افزایش' if slope > 0 else 'کاهش'} دیده می‌شود.",
+            f"It {'rises' if slope > 0 else 'falls'}{size} from {first} to {final}.",
+        ),
         {"series": name, "column": number, "change": change, "p_value": p},
     )
 
@@ -239,17 +266,34 @@ def _correlations(frame: pd.DataFrame, numbers: list[str]) -> list[Insight]:
         z = math.atanh(min(abs(rho), 0.999999)) * math.sqrt((n - 3) / 1.06)
         if math.erfc(z / math.sqrt(2)) * len(pairs) > 0.01:
             continue
-        strength = "بسیار قوی" if abs(rho) >= 0.8 else "قوی" if abs(rho) >= 0.6 else "متوسط"
+        strength = (
+            tr("بسیار قوی", "Very strong")
+            if abs(rho) >= 0.8
+            else tr("قوی", "Strong")
+            if abs(rho) >= 0.6
+            else tr("متوسط", "Moderate")
+        )
         found.append(
             Insight(
                 "correlation",
                 0.4 + 0.5 * abs(rho),
-                f"رابطهٔ {strength} {isolate(a)} و {isolate(b)}",
-                f"با افزایش {isolate(a)}، {isolate(b)} معمولاً "
-                f"{'بیشتر' if rho > 0 else 'کمتر'} می‌شود "
-                f"(همبستگی رتبه‌ای {fa_number(rho, 2)} در {fa_number(n)} ردیف).",
+                tr(
+                    f"رابطهٔ {strength} {isolate(a)} و {isolate(b)}",
+                    f"{strength} link between {isolate(a)} and {isolate(b)}",
+                ),
+                tr(
+                    f"با افزایش {isolate(a)}، {isolate(b)} معمولاً "
+                    f"{'بیشتر' if rho > 0 else 'کمتر'} می‌شود "
+                    f"(همبستگی رتبه‌ای {format_number(rho, 2)} در {format_number(n)} ردیف).",
+                    f"When {isolate(a)} is higher, {isolate(b)} is usually "
+                    f"{'higher' if rho > 0 else 'lower'} "
+                    f"(rank correlation {format_number(rho, 2)} over {count_of(n, 'row')}).",
+                ),
                 {"columns": (a, b), "rho": rho, "n": n},
-                "همبستگی به‌تنهایی رابطهٔ علت و معلولی را ثابت نمی‌کند.",
+                tr(
+                    "همبستگی به‌تنهایی رابطهٔ علت و معلولی را ثابت نمی‌کند.",
+                    "A correlation alone does not prove cause and effect.",
+                ),
             )
         )
     return found
@@ -268,11 +312,23 @@ def _constants(frame: pd.DataFrame, numbers: list[str]) -> list[Insight]:
                 Insight(
                     "constant",
                     0.75,
-                    f"{isolate(column)} در همهٔ ردیف‌ها یکسان است",
-                    f"هر {fa_number(len(values))} ردیف مقدار {fa_number(values.iloc[0])} دارد؛ "
-                    "چنین نظمی معمولاً یک علت مشترک دارد.",
+                    tr(
+                        f"{isolate(column)} در همهٔ ردیف‌ها یکسان است",
+                        f"{isolate(column)} is the same in every row",
+                    ),
+                    tr(
+                        f"هر {format_number(len(values))} ردیف مقدار "
+                        f"{format_number(values.iloc[0])} دارد؛ "
+                        "چنین نظمی معمولاً یک علت مشترک دارد.",
+                        f"All {count_of(len(values), 'row')} have the value "
+                        f"{format_number(values.iloc[0])}. Such regularity usually has one "
+                        "common cause.",
+                    ),
                     {"column": column, "value": float(values.iloc[0]), "n": len(values)},
-                    "اگر انتظار تفاوت دارید، پیوند جدول‌ها در SQL را بررسی کنید."
+                    tr(
+                        "اگر انتظار تفاوت دارید، پیوند جدول‌ها در SQL را بررسی کنید.",
+                        "If you expected differences, check how the SQL joins the tables.",
+                    )
                     if enough == 4
                     else None,
                 )
@@ -305,10 +361,21 @@ def _outliers(frame: pd.DataFrame, column: str) -> list[Insight]:
         Insight(
             "outlier",
             0.8,
-            f"{fa_number(len(far))} مقدار غیرعادی در {isolate(column)}",
-            f"دورترین مقدار {fa_number(extreme)} است و میانه {fa_number(values.median())}.",
+            tr(
+                f"{format_number(len(far))} مقدار غیرعادی در {isolate(column)}",
+                f"{count_of(len(far), 'unusual value')} in {isolate(column)}",
+            ),
+            tr(
+                f"دورترین مقدار {format_number(extreme)} است و میانه "
+                f"{format_number(values.median())}.",
+                f"The furthest is {format_number(extreme)}; the median is "
+                f"{format_number(values.median())}.",
+            ),
             {"column": column, "rows": [int(i) for i in far.index], "extreme": float(extreme)},
-            "ممکن است خطای ثبت یا یک مورد واقعی و نادر باشد؛ ردیف‌ها را بررسی کنید.",
+            tr(
+                "ممکن است خطای ثبت یا یک مورد واقعی و نادر باشد؛ ردیف‌ها را بررسی کنید.",
+                "It may be an entry error or a real but rare case; check the rows.",
+            ),
         )
     ]
 
@@ -320,13 +387,22 @@ def _ranking(frame: pd.DataFrame, category: str, number: str) -> list[Insight]:
     (top, high), (bottom, low) = data.iloc[0], data.iloc[-1]
     if low and high / low < 1.1:
         return []
-    times = f"، {fa_number(high / low)} برابر کمترین" if low else ""
+    ratio = format_number(high / low) if low else ""
+    times = tr(f"، {ratio} برابر کمترین", f", {ratio} times the lowest") if low else ""
     return [
         Insight(
             "ranking",
             0.3 + 0.2 * (1 - low / high),
-            f"بیشترین {isolate(number)}: {isolate(top)}",
-            f"مقدار آن {fa_number(high)} است{times} ({isolate(bottom)} با {fa_number(low)}).",
+            tr(
+                f"بیشترین {isolate(number)}: {isolate(top)}",
+                f"Highest {isolate(number)}: {isolate(top)}",
+            ),
+            tr(
+                f"مقدار آن {format_number(high)} است{times} "
+                f"({isolate(bottom)} با {format_number(low)}).",
+                f"Its value is {format_number(high)}{times} "
+                f"({isolate(bottom)}, {format_number(low)}).",
+            ),
             {"column": number, "top": top, "bottom": bottom, "high": high, "low": low},
         )
     ]
@@ -336,27 +412,63 @@ def _limitations(frame: pd.DataFrame, truncated: bool) -> tuple[str, ...]:
     notes = []
     if truncated:
         notes.append(
-            "نتیجه به سقف ردیف رسیده و ناقص است؛ برای جلوگیری از برداشت غلط، الگویابی انجام نشد."
+            tr(
+                "نتیجه به سقف ردیف رسیده و ناقص است؛ برای جلوگیری از برداشت غلط، الگویابی "
+                "انجام نشد.",
+                "The result was cut at the row limit, so no patterns were looked for: they could "
+                "mislead.",
+            )
         )
     if 0 < len(frame) < 8 and Kind.TIME in column_kinds(frame).values():
-        notes.append("تعداد ردیف‌ها برای تشخیص الگوی آماری کم است.")
+        notes.append(
+            tr(
+                "تعداد ردیف‌ها برای تشخیص الگوی آماری کم است.",
+                "There are too few rows to detect a statistical pattern.",
+            )
+        )
     for column in frame.columns:
         missing = frame[column].isna().mean() if len(frame) else 0
         if missing >= 0.1:
-            notes.append(f"{fa_percent(missing)} مقادیر {isolate(column)} خالی است.")
+            notes.append(
+                tr(
+                    f"{format_percent(missing)} مقادیر {isolate(column)} خالی است.",
+                    f"{format_percent(missing)} of the values in {isolate(column)} are missing.",
+                )
+            )
     return tuple(notes)
 
 
 NEXT_STEPS = {
-    "anomaly": "آن دوره را به تفکیک جزئیات بررسی کنید تا علت تغییر ناگهانی روشن شود.",
-    "season": "ظرفیت و برنامه‌ریزی را در ماه‌های اوج با ماه‌های عادی مقایسه کنید.",
-    "trend": "روند را به تفکیک گروه‌ها بشکنید تا معلوم شود کدام بخش آن را می‌سازد.",
-    "correlation": "همین رابطه را در زیرگروه‌ها بسنجید تا اثر عامل سوم کنار گذاشته شود.",
-    "outlier": "ردیف‌های غیرعادی را با منبع اصلی داده تطبیق دهید.",
-    "constant": "منشأ مشترک این ردیف‌ها، مثل روش ثبت یا تاریخ، را بررسی کنید.",
-    "ranking": "ببینید تفاوت گروه‌ها از تعداد است یا از مقدار متوسط هر مورد.",
+    "anomaly": (
+        "آن دوره را به تفکیک جزئیات بررسی کنید تا علت تغییر ناگهانی روشن شود.",
+        "Break that period down by detail to see what caused the sudden change.",
+    ),
+    "season": (
+        "ظرفیت و برنامه‌ریزی را در ماه‌های اوج با ماه‌های عادی مقایسه کنید.",
+        "Compare capacity and planning in the peak months with ordinary months.",
+    ),
+    "trend": (
+        "روند را به تفکیک گروه‌ها بشکنید تا معلوم شود کدام بخش آن را می‌سازد.",
+        "Split the trend by group to see which part drives it.",
+    ),
+    "correlation": (
+        "همین رابطه را در زیرگروه‌ها بسنجید تا اثر عامل سوم کنار گذاشته شود.",
+        "Check the same link inside subgroups to rule out a third factor.",
+    ),
+    "outlier": (
+        "ردیف‌های غیرعادی را با منبع اصلی داده تطبیق دهید.",
+        "Compare the unusual rows with the original source of the data.",
+    ),
+    "constant": (
+        "منشأ مشترک این ردیف‌ها، مثل روش ثبت یا تاریخ، را بررسی کنید.",
+        "Look for what these rows share, such as how or when they were recorded.",
+    ),
+    "ranking": (
+        "ببینید تفاوت گروه‌ها از تعداد است یا از مقدار متوسط هر مورد.",
+        "See whether the groups differ in number or in the average size of each case.",
+    ),
 }
 
 
 def _next_steps(insights: list[Insight]) -> tuple[str, ...]:
-    return tuple(dict.fromkeys(NEXT_STEPS[i.kind] for i in insights))[:3]
+    return tuple(dict.fromkeys(tr(*NEXT_STEPS[i.kind]) for i in insights))[:3]
