@@ -4,6 +4,7 @@ It never touches a server that is already installed and running. Set
 ASK_SQL_TEST_POSTGRES_BIN to a folder with initdb and postgres if they are not found.
 """
 
+import glob
 import os
 import shutil
 import socket
@@ -28,14 +29,16 @@ def find_programs() -> Path | None:
         return Path(chosen)
     if found := shutil.which("initdb"):
         return Path(found).parent
-    folders = [f for place in PLACES for f in Path(place[:3]).glob(place[3:].lstrip("/"))]
+    folders = [Path(f) for place in PLACES for f in glob.glob(place)]
     return max((f for f in folders if any(f.glob("initdb*"))), default=None, key=str)
 
 
 def start(programs: Path, folder: Path) -> int:
     data = folder / "data"
     setup = [programs / "initdb", "-D", data, "-U", "boss", "-A", "trust", "-E", "UTF8"]
-    subprocess.run([*setup, "--no-locale", "--no-sync"], check=True, capture_output=True)  # noqa: S603
+    made = subprocess.run([*setup, "--no-locale", "--no-sync"], capture_output=True)  # noqa: S603
+    if made.returncode:
+        raise RuntimeError((made.stdout + made.stderr).decode("utf-8", "replace"))
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -48,7 +51,8 @@ def start(programs: Path, folder: Path) -> int:
 
 
 def stop(programs: Path, folder: Path) -> None:
-    _control(programs, folder / "data", "stop", "-m", "immediate")
+    if (folder / "data" / "postmaster.pid").exists():
+        _control(programs, folder / "data", "stop", "-m", "immediate")
 
 
 def _control(programs: Path, data: Path, *arguments: str) -> None:

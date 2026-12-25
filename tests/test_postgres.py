@@ -3,7 +3,10 @@
 import json
 import logging
 import os
+import shutil
+import tempfile
 import tracemalloc
+import uuid
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
@@ -25,20 +28,24 @@ pytestmark = pytest.mark.xdist_group("postgres")
 
 
 @pytest.fixture(scope="session")
-def port(tmp_path_factory, clinic_db):
+def port(clinic_db):
     programs = postgres_server.find_programs()
     if programs is None:
         assert not os.environ.get("ASK_SQL_REQUIRE_POSTGRES"), "PostgreSQL was not found"
         pytest.skip("PostgreSQL is not installed, so nothing of it was tested")
-    folder = tmp_path_factory.mktemp("postgres")
-    number = postgres_server.start(programs, folder)
+    # Not in pytest's folder: only its owner may enter that one, and on Windows the server
+    # gives up administrator rights first.
+    folder = Path(tempfile.gettempdir()) / f"ask-sql-postgres-{uuid.uuid4().hex[:8]}"
+    folder.mkdir()
     try:
+        number = postgres_server.start(programs, folder)
         with postgres_server.boss(number) as conn:
             postgres_server.load_clinics(conn, clinic_db)
             conn.execute(postgres_server.EXTRAS)
         yield number
     finally:
         postgres_server.stop(programs, folder)
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 @pytest.fixture(scope="session")
