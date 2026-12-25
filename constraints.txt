@@ -28,6 +28,8 @@ packaging==26.4
 pandas==3.1.2
 pillow==13.0.0
 plotly==7.2.0
+psycopg==3.3.11
+psycopg-binary==3.3.11
 protobuf==7.37.1
 pyarrow==26.0.1
 pycparser==3.12

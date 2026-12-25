@@ -11,9 +11,9 @@ from dataclasses import dataclass
 from itertools import permutations
 
 from ask_sql.analysis import Insight
-from ask_sql.analysis.starters import MONTH_OF
 from ask_sql.charts import ChartSpec, ChartType
 from ask_sql.db import Column, Role, Schema, Table
+from ask_sql.db.dialects import DIALECTS
 from ask_sql.db.sqlite import quote
 from ask_sql.security import QueryFailed, QueryRejected
 from ask_sql.text import format_number, format_percent, isolate, tr
@@ -86,6 +86,7 @@ class Explorer:
     def __init__(self, workspace: Workspace, on_query: Callable[[int], None] = lambda n: None):
         self._workspace = workspace
         self._schema: Schema = workspace.schema
+        self._sql = DIALECTS[self._schema.dialect]
         self._on_query = on_query
         self._queries = 0
         self._deadline = time.monotonic() + SECONDS
@@ -95,7 +96,7 @@ class Explorer:
     def overview(self, table: str | None = None) -> Exploration:
         """The most notable facts in the database, or around one table."""
         found: list[Finding] = []
-        complete = True
+        complete = not self._schema.unread
         tables = [t for t in self._tables() if table in (None, t.name)]
         try:
             for item in tables:
@@ -118,7 +119,7 @@ class Explorer:
     ) -> Exploration:
         """How the data moves over time: trends, seasons and sudden changes."""
         found: list[Finding] = []
-        complete = True
+        complete = not self._schema.unread
         try:
             for item in self._tables():
                 if table in (None, item.name):
@@ -208,13 +209,13 @@ class Explorer:
             times = [
                 c
                 for c in owner.columns
-                if c.role is Role.TIME and c.format in MONTH_OF and not c.sensitive and c.profile
+                if c.role is Role.TIME and self._sql.month("", c) and not c.sensitive and c.profile
             ]
             if times:
                 # The event itself: always filled in, and later than bookings or orders for it.
                 column = max(times, key=lambda c: (c.profile.non_null, str(c.profile.minimum)))
                 name = f"{alias}.{quote(column.name)}"
-                return MONTH_OF[column.format].format(name), joins, name
+                return self._sql.month(name, column), joins, name
         return None
 
     # Factors that go with an outcome
@@ -229,8 +230,9 @@ class Explorer:
                 continue
             column = table.column(target.column)
             if column.profile.distinct <= 6:
+                name = f"t.{quote(target.column)}"
                 share = self._run(
-                    f"SELECT avg(t.{quote(target.column)} = {_literal(target.value)}) AS share "
+                    f"SELECT avg({self._sql.equals(name, _literal(target.value))}) AS share "
                     f"FROM {quote(table.name)} AS t"
                 )
                 # A minority outcome is the interesting side.
@@ -243,7 +245,7 @@ class Explorer:
     ) -> tuple[list[Finding], list[str]]:
         table = self._schema.table(target.table)
         column = f"t.{quote(target.column)}"
-        outcome = _outcome(target)
+        outcome = self._outcome(target)
         factors = [
             f
             for f in self._factors(table)
@@ -282,7 +284,7 @@ class Explorer:
                 return None
             if distinct > 12:
                 step = _round_step((high - low) / 10)
-                grouping = f"CAST({factor.expression} / {step} AS INTEGER) * {step}"
+                grouping = self._sql.binned(factor.expression, step)
         groups = self._run(
             f"SELECT {grouping} AS g, count(*) AS n, avg({outcome}) AS m, "
             f"avg(1.0 * {outcome} * {outcome}) AS s\n{source}\n"
@@ -301,11 +303,12 @@ class Explorer:
         return effect, chance, grouping, step
 
     def _explain(self, table, target, factor, grouping, step, effect) -> Finding | None:
-        outcome = _outcome(target)
+        outcome = self._outcome(target)
         share = target.value is not None
         average = tr(f"میانگین {target.column}", f"Average {target.column}")
         name = tr(f"سهم {target.value} (٪)", f"Share of {target.value} (%)") if share else average
-        value = f"round(100.0 * avg({outcome}), 1)" if share else f"round(avg({outcome}), 2)"
+        rounded = self._sql.rounded
+        value = rounded(f"100.0 * avg({outcome})", 1) if share else rounded(f"avg({outcome})", 2)
         sql = "\n".join(
             [
                 f"SELECT {grouping} AS {quote(factor.label)}, {value} AS {quote(name)}, "
@@ -357,6 +360,12 @@ class Explorer:
         chart = ChartSpec(type=kind, x=factor.label, y=name, title=title)
         return Finding(insight, result, chart)
 
+    def _outcome(self, target: Target) -> str:
+        column = f"t.{quote(target.column)}"
+        if target.value is None:
+            return column
+        return f"({self._sql.equals(column, _literal(target.value))})"
+
     def _factors(self, table: Table) -> list[Factor]:
         """Columns of the table and its parents, plus weekday and time between two dates."""
         found = []
@@ -379,15 +388,15 @@ class Explorer:
         ]
         for start, end in permutations(dates, 2):
             if (start.profile.minimum, start.name) < (end.profile.minimum, end.name):
-                days = " - ".join(f"julianday(date(t.{quote(c.name)}))" for c in (end, start))
+                days = self._sql.days_between(f"t.{quote(start.name)}", f"t.{quote(end.name)}")
                 label = tr(
                     f"روز بین {start.name} و {end.name}",
                     f"days from {start.name} to {end.name}",
                 )
-                found.append(Factor(label, f"({days})", numeric=True))
+                found.append(Factor(label, days, numeric=True))
         for column in dates[:1]:
             cases = " ".join(f"WHEN '{n}' THEN '{tr(*day)}'" for n, day in enumerate(DAYS))
-            weekday = f"CASE strftime('%w', t.{quote(column.name)}) {cases} END"
+            weekday = f"CASE {self._sql.weekday(f't.{quote(column.name)}')} {cases} END"
             found.append(Factor(tr("روز هفته", "weekday"), weekday, is_weekday=True))
         return found
 
@@ -493,11 +502,6 @@ def _is_measure(column: Column) -> bool:
         and column.profile is not None
         and column.profile.distinct > 2
     )
-
-
-def _outcome(target: Target) -> str:
-    column = f"t.{quote(target.column)}"
-    return f"({column} = {_literal(target.value)})" if target.value is not None else column
 
 
 def _group_name(value: object, step: float) -> str:

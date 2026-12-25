@@ -182,6 +182,8 @@ PRESETS_EN = tuple(_english(preset) for preset in PRESETS)
 
 def available_presets(schema: Schema) -> tuple[Preset, ...]:
     """Presets whose tables exist in this database."""
+    if schema.dialect != "sqlite":
+        return ()  # their SQL is written for the sample file
     tables = {table.name for table in schema.tables}
     presets = PRESETS_EN if current_language() == "en" else PRESETS
     return tuple(p for p in presets if p.tables <= tables)

@@ -74,5 +74,10 @@ class Schema:
     relationships: tuple[Relationship, ...] = ()
     warnings: tuple[str, ...] = ()
 
+    @property
+    def unread(self) -> tuple[str, ...]:
+        """Tables whose values were not looked at, for example because time ran out."""
+        return tuple(t.name for t in self.tables if t.kind != "view" and t.row_count is None)
+
     def table(self, name: str) -> Table:
         return next(t for t in self.tables if t.name == name)

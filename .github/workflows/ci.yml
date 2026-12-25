@@ -22,7 +22,10 @@ jobs:
           cache-dependency-path: constraints.txt
       - run: python -m pip install -c constraints.txt -e ".[dev]"
       - run: python -m ruff check .
-      - run: python -m pytest -n auto
+      - run: python -m pytest -n auto -ra
+        env:
+          # Skipping the PostgreSQL tests must not go unnoticed where PostgreSQL is installed.
+          ASK_SQL_REQUIRE_POSTGRES: ${{ runner.os == 'Linux' && '1' || '' }}
 
   install:
     # The one-line installers, on machines that have never seen the project.

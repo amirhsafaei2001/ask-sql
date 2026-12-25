@@ -16,8 +16,8 @@
   if ((pick || (near || speaks ? "fa" : "en")) === "fa") location.replace("fa/" + location.hash);
 })();
 </script>
-<title>Ask SQL: chat with your SQLite database in plain language</title>
-<meta name="description" content="Free, open-source app that turns plain-language questions into read-only SQL on your SQLite file, with charts. Works with Ollama, Claude and MCP.">
+<title>Ask SQL: chat with SQLite and PostgreSQL in plain language</title>
+<meta name="description" content="Free, open-source app that turns plain-language questions into read-only SQL on SQLite or PostgreSQL, with charts. Works with Ollama, Claude and MCP.">
 <link rel="canonical" href="https://amirhsafaei2001.github.io/ask-sql/">
 <link rel="alternate" hreflang="en" href="https://amirhsafaei2001.github.io/ask-sql/">
 <link rel="alternate" hreflang="fa" href="https://amirhsafaei2001.github.io/ask-sql/fa/">
@@ -25,8 +25,8 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ask SQL">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Ask SQL: chat with your SQLite database in plain language">
-<meta property="og:description" content="Free, open-source app that turns plain-language questions into read-only SQL on your SQLite file, with charts. Works with Ollama, Claude and MCP.">
+<meta property="og:title" content="Ask SQL: chat with SQLite and PostgreSQL in plain language">
+<meta property="og:description" content="Free, open-source app that turns plain-language questions into read-only SQL on SQLite or PostgreSQL, with charts. Works with Ollama, Claude and MCP.">
 <meta property="og:url" content="https://amirhsafaei2001.github.io/ask-sql/">
 <meta property="og:image" content="https://amirhsafaei2001.github.io/ask-sql/assets/card-en.jpg">
 <meta property="og:image:width" content="1200">
@@ -40,7 +40,7 @@
  "@context": "https://schema.org",
  "@type": "SoftwareApplication",
  "name": "Ask SQL",
- "description": "Free, open-source app that turns plain-language questions into read-only SQL on your SQLite file, with charts. Works with Ollama, Claude and MCP.",
+ "description": "Free, open-source app that turns plain-language questions into read-only SQL on SQLite or PostgreSQL, with charts. Works with Ollama, Claude and MCP.",
  "url": "https://amirhsafaei2001.github.io/ask-sql/",
  "image": "https://amirhsafaei2001.github.io/ask-sql/assets/app-en.jpg",
  "applicationCategory": "BusinessApplication",
@@ -79,7 +79,7 @@
 
 <main id="top">
   <section class="hero">
-    <h1><small>Chat with your SQLite database in plain language</small> This table is hiding something.</h1>
+    <h1><small>Chat with your SQLite or PostgreSQL database in plain language</small> This table is hiding something.</h1>
     <p class="lead">Visits to six clinics over 24 months, one number per cell. Find the odd one by eye and click it, or just ask.</p>
     <div class="asks" id="asks">
       <button type="button" data-view="odd">Is anything unusual?</button>
@@ -97,7 +97,7 @@
 
   <section class="what">
     <h2>What is Ask SQL?</h2>
-    <p>Ask SQL is a free, open-source data analyst for SQLite. You ask a question in English or Persian; it writes one SQL query, runs it read-only on your file, and shows the answer, a chart and the SQL. It runs on your own computer with a local Ollama model or with Claude, and it is also an MCP server.</p>
+    <p>Ask SQL is a free, open-source data analyst for SQLite and PostgreSQL. You ask a question in English or Persian; it writes one SQL query, runs it read-only on your data, and shows the answer, a chart and the SQL. It runs on your own computer with a local Ollama model or with Claude, and it is also an MCP server.</p>
   </section>
 
   <section class="run" id="install">
@@ -123,9 +123,9 @@
   </section>
 
   <section class="clause">
-    <h2><b dir="ltr">FROM</b> your own SQLite file</h2>
+    <h2><b dir="ltr">FROM</b> your own database</h2>
     <div class="body">
-      <p>Add a .db or .sqlite file from the Database menu. Ask SQL works out the tables, the links between them and the meaning of each column, even when no foreign keys were declared. It recognises Persian names, Jalali dates and Unix timestamps.</p>
+      <p>Add a .db or .sqlite file from the Database menu, or <a href="https://github.com/amirhsafaei2001/ask-sql#connect-a-postgresql-database">connect PostgreSQL</a> with one line of settings. Ask SQL works out the tables, the links between them and the meaning of each column, even when no foreign keys were declared. It recognises Persian names, Jalali dates and Unix timestamps.</p>
       <p>For free questions, connect a local model through Ollama or use Claude with an API key. The automatic search, the suggested questions and your own SQL work without any model.</p>
     </div>
   </section>
@@ -134,7 +134,7 @@
     <h2><b dir="ltr">WHERE</b> your data cannot be changed</h2>
     <dl class="body rules">
       <div><dt dir="ltr">statement = 'SELECT'</dt><dd>Exactly one SELECT gets through.</dd></div>
-      <div><dt dir="ltr">file IS read_only</dt><dd>The file is opened read-only, so even a mistake in the checks could not change your data.</dd></div>
+      <div><dt dir="ltr">file IS read_only</dt><dd>The database is opened read-only, so even a mistake in the checks could not change your data.</dd></div>
       <div><dt dir="ltr">column IN allowed</dt><dd>Tables, columns and functions are refused unless listed.</dd></div>
       <div><dt dir="ltr">seconds &lt;= 10 AND rows &lt;= 1000</dt><dd>A runaway query is stopped.</dd></div>
       <div><dt dir="ltr">phone NOT IN prompt</dt><dd>Columns recognised as personal are closed to cloud models.</dd></div>
@@ -149,13 +149,13 @@
       <h3>Can I chat with my database using a local LLM?</h3>
       <p>Yes. Ask SQL talks to Ollama, so questions and data stay on your computer. Choose the model with care: the small llama3.1:8b got 5 of 19 test questions right, so check its SQL before you rely on it.</p>
       <h3>Is it safe to let an AI query my database?</h3>
-      <p>The model only proposes text. A parser accepts a single SELECT, a default-deny list guards tables, columns and functions, SQLite opens the file read-only, and time and row limits stop heavy queries. Ask it to delete everything and it refuses.</p>
+      <p>The model only proposes text. A parser accepts a single SELECT, a default-deny list guards tables, columns and functions, the database is opened read-only, and time and row limits stop heavy queries. Ask it to delete everything and it refuses.</p>
       <h3>What can it find without any AI model?</h3>
       <p>Click “What stands out in this data?”. It ran 96 queries on the sample database, tested the results statistically and ranked 7 findings, such as a 77% drop in one clinic’s appointments.</p>
-      <h3>Can I use it as an MCP server for SQLite?</h3>
+      <h3>Can I use it as an MCP server for SQLite or PostgreSQL?</h3>
       <p>Yes. After installing, add the command <code>ask-sql-mcp</code> to your MCP client. The client can list databases, read the schema, run read-only queries and draw charts. SQLite files in <code>~/.ask_sql</code> are available by name.</p>
       <h3>Does it work with PostgreSQL, MySQL or CSV files?</h3>
-      <p>Not yet. Ask SQL reads SQLite files only.</p>
+      <p>PostgreSQL yes: create a read-only user and put its address in the settings; <a href="https://github.com/amirhsafaei2001/ask-sql#connect-a-postgresql-database">the README shows how</a>. MySQL and CSV files are not supported yet.</p>
       <h3>Is Ask SQL free?</h3>
       <p>Yes. The code is under the MIT licence. Running Ollama locally costs nothing; if you choose Claude, Anthropic bills your own API key.</p>
     </div>
@@ -176,8 +176,8 @@
   <section class="clause">
     <h2><b dir="ltr">LIMIT</b> what it cannot do yet</h2>
     <ul class="body limits">
-        <li>It reads SQLite only. PostgreSQL and MySQL are not supported yet.</li>
-        <li>The model matters. In a 20-question test in Persian, Claude Sonnet 5.6 got 19 right after review (17 by automatic grading). The small local model llama3.1:8b got 5 of 19. <a href="https://github.com/amirhsafaei2001/ask-sql/blob/main/reports/step-08.md">The full record</a> includes the failures.</li>
+        <li>It reads SQLite and PostgreSQL. MySQL is not supported yet.</li>
+        <li>The model matters. In a 20-question test in Persian on SQLite, Claude Sonnet 5.6 got 19 right after review (17 by automatic grading). The small local model llama3.1:8b got 5 of 19. <a href="https://github.com/amirhsafaei2001/ask-sql/blob/main/reports/step-08.md">The full record</a> includes the failures.</li>
         <li>Conversations are not saved.</li>
         <li>There is no login page. Put one in front before you open it to the internet.</li>
     </ul>

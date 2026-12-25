@@ -3,9 +3,11 @@
 import threading
 from pathlib import Path
 
+from .sources import PostgresSource, as_source
 from .workspace import Workspace
 
 SUFFIXES = {".db", ".sqlite", ".sqlite3"}
+SERVER = "postgres"  # files always have a suffix
 
 
 class UnknownDatabase(Exception):
@@ -13,11 +15,14 @@ class UnknownDatabase(Exception):
 
 
 class DatabaseCatalog:
-    """The SQLite files placed directly in one directory."""
+    """The SQLite files placed directly in one directory, and the configured server."""
 
-    def __init__(self, directory: Path, *, allow_sensitive: bool):
+    def __init__(
+        self, directory: Path, *, allow_sensitive: bool, server: PostgresSource | None = None
+    ):
         self._directory = Path(directory)
         self._allow_sensitive = allow_sensitive
+        self._server = server
         self._open: dict[str, tuple[tuple, Workspace]] = {}
         self._lock = threading.Lock()
 
@@ -33,17 +38,17 @@ class DatabaseCatalog:
         }
 
     def names(self) -> list[str]:
-        return list(self._files())
+        return [*self._files(), *([SERVER] if self._server else [])]
 
     def open(self, name: str) -> Workspace:
-        path = self._files().get(name)
-        if path is None:
+        place = self._server if name == SERVER else self._files().get(name)
+        if place is None:
             raise UnknownDatabase(f"There is no database named {name!r}.")
-        stat = path.stat()
-        version = (stat.st_mtime_ns, stat.st_size)
+        source = as_source(place)
+        version = source.version()
         with self._lock:
             known = self._open.get(name)
             if known is None or known[0] != version:
-                known = (version, Workspace(path, allow_sensitive=self._allow_sensitive))
+                known = (version, Workspace(source, allow_sensitive=self._allow_sensitive))
                 self._open[name] = known
             return known[1]

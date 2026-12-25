@@ -19,12 +19,18 @@ from mcp.types import ToolAnnotations
 
 from ask_sql.charts import ChartSpec, check_spec, render
 from ask_sql.config import Settings, load_settings
-from ask_sql.db import DatabaseError, Role, describe
+from ask_sql.db import DatabaseError, PostgresAddress, Role, describe
 from ask_sql.db.joins import join_problems
 from ask_sql.db.sqlite import quote
 from ask_sql.security import QueryFailed, QueryRejected, RedactingFormatter, redact
 from ask_sql.security.aggregation import is_aggregated
-from ask_sql.services import DatabaseCatalog, QueryOutcome, UnknownDatabase, Workspace
+from ask_sql.services import (
+    DatabaseCatalog,
+    PostgresSource,
+    QueryOutcome,
+    UnknownDatabase,
+    Workspace,
+)
 from ask_sql.text import language_of, use_language
 
 SHARED_ROWS = 200
@@ -50,7 +56,9 @@ READ_ONLY = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHin
 def create_server(settings: Settings) -> MCPServer:
     server = MCPServer("ask-sql", title="Ask SQL", instructions=INSTRUCTIONS)
     # The client may be a cloud model, so sensitive columns are never readable here.
-    catalog = DatabaseCatalog(settings.data_dir, allow_sensitive=False)
+    url = settings.postgres_url and settings.postgres_url.get_secret_value()
+    postgres = PostgresSource(PostgresAddress.parse(url)) if url else None
+    catalog = DatabaseCatalog(settings.data_dir, allow_sensitive=False, server=postgres)
     share_rows = settings.share_rows_with_cloud
 
     def tool(annotations: ToolAnnotations = READ_ONLY):
@@ -93,7 +101,7 @@ def create_server(settings: Settings) -> MCPServer:
         use_language(language_of(sql))
         workspace = catalog.open(database)
         outcome = workspace.query(sql)
-        report = _report(outcome, share_rows or is_aggregated(sql, "sqlite"))
+        report = _report(outcome, share_rows or is_aggregated(sql, workspace.schema.dialect))
         if problems := join_problems(sql, workspace.schema):
             report["warning"] = problems
         return report

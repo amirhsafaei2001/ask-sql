@@ -2,17 +2,11 @@
 
 from dataclasses import dataclass
 
+from ask_sql.db.dialects import DIALECTS
 from ask_sql.db.schema import Role, Schema, Table
 from ask_sql.db.sqlite import quote
 from ask_sql.text import isolate, tr
 
-MONTH_OF = {
-    "iso_date": "strftime('%Y-%m', {})",
-    "iso_datetime": "strftime('%Y-%m', {})",
-    "epoch_seconds": "strftime('%Y-%m', {}, 'unixepoch')",
-    "epoch_milliseconds": "strftime('%Y-%m', {} / 1000, 'unixepoch')",
-    "jalali_date": "substr({}, 1, 7)",
-}
 MIN_ROWS = 20
 
 
@@ -28,14 +22,14 @@ def starter_questions(schema: Schema, limit: int = 6) -> list[Starter]:
         (t for t in schema.tables if t.kind == "table" and (t.row_count or 0) >= MIN_ROWS),
         key=lambda t: -t.row_count,
     )
-    by_kind = zip(*(_for_table(t) for t in tables), strict=True)
+    by_kind = zip(*(_for_table(t, DIALECTS[schema.dialect]) for t in tables), strict=True)
     # All trends first, then breakdowns, then averages.
     return [s for group in by_kind for s in group if s][:limit]
 
 
-def _for_table(table: Table) -> tuple[Starter | None, Starter | None, Starter | None]:
+def _for_table(table: Table, dialect) -> tuple[Starter | None, Starter | None, Starter | None]:
     usable = [c for c in table.columns if not c.sensitive]
-    time = next((c for c in usable if c.role is Role.TIME and c.format in MONTH_OF), None)
+    time = next((c for c in usable if c.role is Role.TIME and dialect.month("", c)), None)
     groups = [c for c in usable if c.role is Role.CATEGORY and c.profile.distinct > 1]
     measure = next(
         (c for c in usable if c.role is Role.MEASURE and not c.format and c.profile.distinct > 1),
@@ -44,7 +38,7 @@ def _for_table(table: Table) -> tuple[Starter | None, Starter | None, Starter | 
     source, name = quote(table.name), isolate(table.name)
     trend = breakdown = average = None
     if time:
-        month = MONTH_OF[time.format].format(quote(time.name))
+        month = dialect.month(quote(time.name), time)
         trend = Starter(
             tr(
                 f"تعداد ردیف‌های {name} در طول زمان چه تغییری کرده است؟",

@@ -12,7 +12,9 @@ from pathlib import Path
 from streamlit.web import cli
 
 from ask_sql.config import load_settings
+from ask_sql.db import DatabaseError, PostgresAddress
 from ask_sql.sample_data import generate
+from ask_sql.text import use_language
 
 LOCAL = "127.0.0.1"
 DEFAULT_PORT = 8501
@@ -25,6 +27,12 @@ def main() -> None:
     parser.add_argument("--no-browser", action="store_true", help="do not open a browser")
     options = parser.parse_args()
     settings = load_settings()
+    if settings.postgres_url:
+        use_language("en")  # like the rest of what the terminal shows
+        try:
+            PostgresAddress.parse(settings.postgres_url.get_secret_value())
+        except DatabaseError as error:
+            raise SystemExit(f"ASK_SQL_POSTGRES_URL: {error}") from None
     samples = {"fa": settings.sample_db_path, "en": settings.sample_db_path_en}
     if missing := {name: path for name, path in samples.items() if not path.exists()}:
         print("Creating the sample database ...", flush=True)

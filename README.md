@@ -2,7 +2,7 @@
 
 <img src="docs/assets/icon.svg" width="72" alt="">
 
-# Ask SQL: chat with your SQLite database in plain language
+# Ask SQL: chat with your SQLite or PostgreSQL database in plain language
 
 **Ask a question in English or Persian. Get the answer, a chart and the SQL behind it.**
 
@@ -10,7 +10,7 @@
 
 </div>
 
-Ask SQL is a free, open-source data analyst for SQLite. You type a question; it writes one SQL query, runs it read-only on your file, and shows the answer, a chart and the query. It runs on Windows, macOS and Linux with a local [Ollama](https://ollama.com) model or with Claude, and it is also an [MCP server](https://modelcontextprotocol.io) for SQLite.
+Ask SQL is a free, open-source data analyst for SQLite and PostgreSQL. You type a question; it writes one SQL query, runs it read-only on your data, and shows the answer, a chart and the query. It runs on Windows, macOS and Linux with a local [Ollama](https://ollama.com) model or with Claude, and it is also an [MCP server](https://modelcontextprotocol.io) for both.
 
 ![Ask SQL answering "What stands out in this data?": a 77% drop in appointments at one clinic, with a line chart marking the month](docs/assets/app-en.jpg)
 
@@ -50,6 +50,26 @@ To remove it: `uv tool uninstall ask-sql`. To update it, run the install line ag
 
 The interface opens in Persian in Iran and Afghanistan or when your browser is set to Persian, and in English everywhere else. The button in the header switches it.
 
+## Connect a PostgreSQL database
+
+1. Create a user that can only read. Ask SQL refuses administrator accounts.
+
+```sql
+CREATE ROLE ask_sql LOGIN PASSWORD 'choose-a-password' CONNECTION LIMIT 10;
+GRANT USAGE ON SCHEMA public TO ask_sql;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO ask_sql;
+```
+
+2. Put the address in `~/.ask_sql/.env` and start `ask-sql` again. Write special characters in the password in URL form, such as `%40` for `@`.
+
+```
+ASK_SQL_POSTGRES_URL=postgresql://ask_sql:choose-a-password@127.0.0.1:5432/shop
+```
+
+3. Choose PostgreSQL from the Database menu.
+
+One schema is read, `public` unless you add `?schema=NAME`. Everyone who can open the page can ask this database questions, so read [the deployment guide](docs/deployment.md) before sharing it.
+
 ## Chat with a database using a local LLM, or Claude
 
 The automatic exploration, the suggestions and your own SQL work without a model. For free questions, connect one:
@@ -63,14 +83,14 @@ The 20 test questions were asked in Persian. With Ollama your data stays on your
 
 ## Is it safe to let an AI query your database?
 
-- **It cannot change your data.** The model only proposes text. Only one `SELECT` gets through, a default-deny list guards tables, columns and functions, and the file is opened read-only.
+- **It cannot change your data.** The model only proposes text. Only one `SELECT` gets through, a default-deny list guards tables, columns and functions, and the database is opened read-only. On PostgreSQL the query is also written anew from its checked parts, without the columns that are closed.
 - **The numbers are computed, not written by a model.** If a model's sentence contains a number that is not in the result, the sentence is dropped.
 - **It stays quiet when there is nothing to say.** On ten databases of pure noise the automatic exploration reported no findings.
 - **Everything shows its SQL.**
 
 The full test record, including what failed, is in [reports](reports/step-08.md) (in Persian).
 
-## Use it as an MCP server for SQLite
+## Use it as an MCP server for SQLite and PostgreSQL
 
 Any MCP client can list your databases, read the schema, run read-only queries and draw charts. After installing, add this to your client's MCP configuration:
 
@@ -78,11 +98,12 @@ Any MCP client can list your databases, read the schema, run read-only queries a
 { "mcpServers": { "ask-sql": { "command": "ask-sql-mcp" } } }
 ```
 
-SQLite files placed in `~/.ask_sql` become available by name.
+SQLite files placed in `~/.ask_sql` become available by name, and PostgreSQL as `postgres`.
 
 ## Limits
 
-- SQLite only. PostgreSQL and MySQL are not supported yet.
+- SQLite and PostgreSQL. MySQL is not supported yet.
+- The model scores above were measured on SQLite, not on PostgreSQL.
 - Conversations are not saved.
 - There is no login page. Read [the deployment guide](docs/deployment.md) before putting it on the internet.
 
@@ -92,7 +113,7 @@ SQLite files placed in `~/.ask_sql` become available by name.
 Install Ask SQL, add your `.db` or `.sqlite` file from the Database menu and type your question. You get the result with a chart and the SQL.
 
 **Does it work with PostgreSQL, MySQL or CSV files?**
-Not yet. It reads SQLite files only.
+PostgreSQL yes, SQLite files too. MySQL and CSV not yet.
 
 **Does my data leave my computer?**
 With Ollama, no. With Claude, the model sees structure and summaries; you decide whether it may see single rows.
@@ -107,6 +128,7 @@ Put these in `~/.ask_sql/.env`, or set them as environment variables. [.env.exam
 | Variable | Default |
 |---|---|
 | `ANTHROPIC_API_KEY` | not set |
+| `ASK_SQL_POSTGRES_URL` | not set |
 | `ASK_SQL_LANGUAGE` | `auto` (or `en`, `fa`) |
 | `ASK_SQL_CLAUDE_MODEL` | `claude-sonnet-5-6` |
 | `ASK_SQL_OLLAMA_MODEL` | `llama3.1:8b` |

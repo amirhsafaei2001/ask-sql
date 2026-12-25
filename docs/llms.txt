@@ -1,12 +1,12 @@
 # Ask SQL
 
-> Ask SQL is a free, open-source data analyst for SQLite. You ask a question in English or Persian; it writes one SQL query, runs it read-only on your file, and shows the answer, a chart and the SQL. It runs on your own computer with a local Ollama model or with Claude, and it is also an MCP server.
+> Ask SQL is a free, open-source data analyst for SQLite and PostgreSQL. You ask a question in English or Persian; it writes one SQL query, runs it read-only on your data, and shows the answer, a chart and the SQL. It runs on your own computer with a local Ollama model or with Claude, and it is also an MCP server.
 
 - Install on Windows: `powershell -c "irm https://amirhsafaei2001.github.io/ask-sql/install.ps1 | iex"`
 - Install on macOS or Linux: `curl -fsSL https://amirhsafaei2001.github.io/ask-sql/install.sh | sh`
 - Start: `ask-sql`. MCP server command: `ask-sql-mcp`
 - Price: free, MIT licence. A cloud model is billed by its provider.
-- Databases: SQLite files only.
+- Databases: SQLite files and PostgreSQL (one schema, read-only user). Not MySQL.
 - Interface languages: English and Persian (Farsi).
 
 ## Pages

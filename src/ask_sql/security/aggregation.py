@@ -25,7 +25,9 @@ def _summarised(query: exp.Expression, ctes: dict[str, bool]) -> bool:
         return _summarised(query.left, ctes) and _summarised(query.right, ctes)
     if not isinstance(query, exp.Select):
         return False
-    if query.args.get("group") or query.args.get("distinct"):
+    distinct = query.args.get("distinct")
+    # DISTINCT ON keeps one whole row per key, so its rows are still individual ones.
+    if query.args.get("group") or (distinct and not distinct.args.get("on")):
         return True
     if any(_aggregates(column) for column in query.expressions):
         return True

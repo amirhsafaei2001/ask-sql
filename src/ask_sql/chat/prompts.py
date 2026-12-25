@@ -40,13 +40,22 @@ SQL rules:
 - Quote names that contain spaces or non-English letters with double quotes.
 - Compare text with the exact values listed below; do not translate them.
 - Aggregate instead of returning raw rows, unless the user asks for a list.
-- For "over time", group by month: strftime('%Y-%m', column) for ISO dates.
-- Never average or sum identifiers.
+{dialect_rules}- Never average or sum identifiers.
 - Multiply by 100.0 only when the user asks for a percentage or a rate.
 - Give result columns short, clear names in the user's language, in double quotes.
 {cloud_rule}
 {schema}
 """
+DIALECT_RULES = {
+    "sqlite": """\
+- For "over time", group by month: strftime('%Y-%m', column) for ISO dates.
+""",
+    "postgres": """\
+- For "over time", group by month: to_char(column, 'YYYY-MM') for date and timestamp columns.
+- Quote every table or column name that has capital letters. Do not write schema names.
+- Every selected column that is not inside an aggregate must also be in GROUP BY.
+""",
+}
 CLOUD_RULE = "- Columns marked sensitive cannot be used at all, not even in filters.\n"
 
 REPORTER = """\
@@ -74,6 +83,7 @@ def planner_prompt(schema: Schema, *, cloud: bool, names: bool) -> str:
         dialect=schema.dialect,
         schema=describe(schema, names=names),
         cloud_rule=CLOUD_RULE if cloud else "",
+        dialect_rules=DIALECT_RULES[schema.dialect],
     )
 
 

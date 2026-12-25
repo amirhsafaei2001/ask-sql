@@ -13,11 +13,11 @@ import sqlite3
 import time
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
-from dataclasses import dataclass
 from pathlib import Path
 
 from .errors import QueryFailed, QueryRejected, Reason
 from .policy import AccessPolicy, Limits
+from .result import QueryResult
 from .validator import ascii_lower, validate_select
 
 logger = logging.getLogger(__name__)
@@ -40,16 +40,6 @@ ALLOWED_FUNCTIONS = frozenset(
     """.split()
 )
 MAX_PATTERN = 200
-
-
-@dataclass(frozen=True)
-class QueryResult:
-    sql: str
-    columns: tuple[str, ...]
-    rows: tuple[tuple, ...]
-    truncated: bool  # more rows exist
-    shortened: bool  # some long or binary cells were cut
-    seconds: float
 
 
 class _Authorizer:
@@ -130,6 +120,9 @@ class SQLiteGate:
         self.path = Path(path)
         self.policy = policy
         self.limits = limits or Limits()
+
+    def close(self) -> None:
+        """Nothing stays open between queries."""
 
     def check(self, sql: str) -> None:
         """Raise unless `sql` is allowed and compiles. Does not run it."""

@@ -11,10 +11,26 @@ from ask_sql.charts import LIGHT, ChartSpec, render
 from ask_sql.chat import ChatAnswer, ChatEngine, probe_chart_ability
 from ask_sql.config import Settings, load_settings
 from ask_sql.db import DatabaseError
+from ask_sql.db.postgres import MAY_WRITE
 from ask_sql.providers import available_providers, create_provider
 from ask_sql.security import RedactingFormatter
-from ask_sql.services import SAMPLE, SessionManager, TooManyQuestions, UploadError, UserSession
-from ask_sql.text import current_language, format_number, likely_language, tr, use_language
+from ask_sql.services import (
+    SAMPLE,
+    SERVER,
+    SessionManager,
+    TooManyQuestions,
+    UploadError,
+    UserSession,
+)
+from ask_sql.services.sources import as_source
+from ask_sql.text import (
+    count_of,
+    current_language,
+    format_number,
+    likely_language,
+    tr,
+    use_language,
+)
 from ask_sql.ui import blocks
 from ask_sql.ui.styles import css
 
@@ -191,6 +207,8 @@ def header(settings: Settings, session: UserSession) -> tuple[str | None, str, b
 def database_name(name: str) -> str:
     if name == SAMPLE:
         return tr("دیتابیس نمونه (درمانگاه‌ها)", "Sample database (clinics)")
+    if name == SERVER:
+        return "PostgreSQL"
     return name
 
 
@@ -214,7 +232,9 @@ def add_upload(session: UserSession, uploaded) -> None:
 def get_engine(session: UserSession, database: str, provider: str, share: bool) -> ChatEngine:
     state = st.session_state
     # The path, because the sample is a different file in each language.
-    wanted = (session.databases()[database], provider, share)
+    # The version, so that an open page notices a changed structure.
+    source = as_source(session.databases()[database])
+    wanted = (source, provider, share, source.version())
     if state.get("engine_for") != wanted:
         if (state.get("engine_for") or wanted)[0] != wanted[0]:
             state.turns = []  # a different database is a different conversation
@@ -261,6 +281,7 @@ def show_suggestions(engine: ChatEngine, title: str, limit: int) -> None:
 
 
 def add_turn(question: str, answer: ChatAnswer) -> None:
+    st.session_state.engine.close()
     st.session_state.turns.append((question, answer))
     st.session_state.show_from_start = True
     st.rerun()
@@ -378,8 +399,12 @@ def main() -> None:
         )
         return
     try:
-        engine = get_engine(session, database, provider, share)
-    except DatabaseError:
+        with st.spinner(tr("ساختار دیتابیس خوانده می‌شود", "Reading the database structure")):
+            engine = get_engine(session, database, provider, share)
+    except DatabaseError as error:
+        if database == SERVER:
+            st.error(str(error))  # says what to change in the settings
+            return
         st.error(
             tr(
                 "این دیتابیس خوانده نشد. فایل دیگری انتخاب کنید.",
@@ -396,7 +421,17 @@ def main() -> None:
         if st.session_state.pop("show_from_start", False):
             st.html(SHOW_LAST_QUESTION, unsafe_allow_javascript=True)
     else:
-        st.html(blocks.opening(engine.owner_workspace.schema))
+        schema = engine.owner_workspace.schema
+        st.html(blocks.opening(schema))
+        if unread := schema.unread:
+            count = tr(f"{format_number(len(unread))} جدول", count_of(len(unread), "table"))
+            persian = f"مقدارهای {count} در زمان مجاز خوانده نشد؛ کاوش خودکار آن‌ها را نمی‌بیند."
+            english = f"The values of {count} were not read in time; exploring leaves them out."
+            st.html(blocks.notes([tr(persian, english)]))
+        if MAY_WRITE in schema.warnings:
+            persian = "این کاربر دیتابیس اجازهٔ تغییر داده دارد. Ask SQL هرگز این کار را نمی‌کند، "
+            persian += "ولی کاربر فقط‌خواندنی امن‌تر است."
+            st.html(blocks.notes([tr(persian, MAY_WRITE)]))
         show_suggestions(engine, tr("از اینجا شروع کنید", "Start here"), 6)
     progress = st.container()
     # Inside a container the input does not make Streamlit scroll to the end on its own;

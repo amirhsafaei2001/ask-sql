@@ -144,6 +144,11 @@ class ChatEngine:
         answer.seconds = time.monotonic() - started
         return answer
 
+    def close(self) -> None:
+        """Release database connections until the next question."""
+        self.workspace.close()
+        self.owner_workspace.close()
+
     def explore(self) -> ChatAnswer:
         """The most notable facts in the database. Needs no model."""
         started = time.monotonic()
@@ -267,12 +272,11 @@ class ChatEngine:
             detail=" ".join(problems) or None,
         )
 
-    @staticmethod
-    def _is_sql(text: str) -> bool:
+    def _is_sql(self, text: str) -> bool:
         if not SQL_START.match(text):
             return False
         try:
-            validate_select(text, "sqlite", 20_000)
+            validate_select(text, self.workspace.schema.dialect, 20_000)
         except QueryRejected as error:
             # "Select the best clinics" is a sentence, "DROP TABLE x" is not.
             return error.reason is not Reason.SYNTAX
@@ -367,7 +371,10 @@ class ChatEngine:
 
     def _repair_request(self, error: str) -> str:
         request = f"That query did not work: {error}\n"
-        if match := re.search(r"no such column: (?:\S+\.)?(\S+)", error):
+        if match := re.search(
+            r"(?:no such column: |column \"?)(?:[^\s\"]+\.)?([^\s\"]+)(?=$|\"? does not exist)",
+            error,
+        ):
             column = match[1].strip('"').lower()
             owners = [
                 t.name
@@ -389,7 +396,7 @@ class ChatEngine:
         frame = outcome.frame
         if frame.empty or frame.size == 1:
             return  # the computed text already says everything
-        show_rows = self._show_all_rows or is_aggregated(answer.sql, "sqlite")
+        show_rows = self._show_all_rows or is_aggregated(answer.sql, self.workspace.schema.dialect)
         limit = CLOUD_ROWS if self.provider.is_cloud else LOCAL_ROWS
         request = prompts.report_request(
             question, frame, outcome.analysis, show_rows=show_rows, limit=limit
@@ -495,8 +502,8 @@ def _describe(
     if not exploration.complete:
         notes.append(
             tr(
-                "جست‌وجو به سقف زمان یا تعداد کوئری رسید و کامل نشد.",
-                "The search reached its time or query limit and is not complete.",
+                "جست‌وجو به‌دلیل سقف زمان یا تعداد کوئری کامل نشد.",
+                "Because of the time or query limit, not all of the data was searched.",
             )
         )
     return ChatAnswer("explored", text, findings=findings, notes=notes)

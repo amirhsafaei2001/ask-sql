@@ -6,6 +6,8 @@ services:
       - "127.0.0.1:8501:8501"
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Optional. For a server on this machine use the host name host.docker.internal.
+      ASK_SQL_POSTGRES_URL: ${ASK_SQL_POSTGRES_URL:-}
       ASK_SQL_CLAUDE_MODEL: ${ASK_SQL_CLAUDE_MODEL:-claude-sonnet-5-6}
       ASK_SQL_SHARE_ROWS_WITH_CLOUD: ${ASK_SQL_SHARE_ROWS_WITH_CLOUD:-false}
       # Ollama running on the host machine

@@ -10,9 +10,11 @@ from pathlib import Path
 from typing import BinaryIO
 
 from ask_sql.config import Settings
-from ask_sql.db import DatabaseError, Schema, SQLiteInspector, inspect_database
+from ask_sql.db import DatabaseError, PostgresAddress, Schema, SQLiteInspector, inspect_database
 from ask_sql.text import current_language, format_number, tr
 
+from .catalog import SERVER
+from .sources import PostgresSource, Source, as_source
 from .workspace import Workspace
 
 CHUNK = 1 << 20
@@ -34,25 +36,28 @@ class UserSession:
         self.last_used = time.monotonic()
         self._folder = folder
         self._settings = settings
-        self._schemas: dict[Path, tuple[int, Schema]] = {}
+        self._schemas: dict[Source, tuple[object, Schema]] = {}
         self._asked: deque[float] = deque()
         self._lock = threading.Lock()
 
-    def databases(self) -> dict[str, Path]:
-        """Name -> file, for this session only. The sample comes in the current language."""
+    def databases(self) -> dict[str, Path | PostgresSource]:
+        """Name -> place, for this session only. The sample comes in the current language."""
         found = {}
         samples = [self._settings.sample_db_path, self._settings.sample_db_path_en]
         if current_language() == "en":
             samples.reverse()
         if sample := next((path for path in samples if path.is_file()), None):
             found[SAMPLE] = sample
+        if self._settings.postgres_url:
+            url = self._settings.postgres_url.get_secret_value()
+            found[SERVER] = PostgresSource(PostgresAddress.parse(url))
         if self._folder.is_dir():
             found |= {f.name: f for f in sorted(self._folder.glob("*.db"))}
         return found
 
     def add_database(self, name: str, content: BinaryIO) -> str:
         """Store an uploaded SQLite file after checking it. Returns its display name."""
-        if len(self.databases()) > MAX_FILES:
+        if sum(name.endswith(".db") for name in self.databases()) >= MAX_FILES:
             raise UploadError(
                 tr(
                     f"در هر نشست حداکثر {format_number(MAX_FILES)} فایل پذیرفته می‌شود.",
@@ -91,14 +96,14 @@ class UserSession:
         return target.name
 
     def workspace(self, database: str, *, allow_sensitive: bool) -> Workspace:
-        path = self.databases()[database]
-        changed = path.stat().st_mtime_ns
+        source = as_source(self.databases()[database])
+        version = source.version()
         with self._lock:
-            known = self._schemas.get(path)
-            if known is None or known[0] != changed:
-                known = (changed, inspect_database(SQLiteInspector(path)))
-                self._schemas[path] = known
-        return Workspace(path, allow_sensitive=allow_sensitive, schema=known[1])
+            known = self._schemas.get(source)
+            if known is None or known[0] != version:
+                known = (version, source.inspect())
+                self._schemas[source] = known
+        return Workspace(source, allow_sensitive=allow_sensitive, schema=known[1])
 
     def count_question(self) -> None:
         """Raise when this session asks too often."""

@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     # The standard variable name, so the usual Anthropic setup also works here.
     anthropic_api_key: SecretStr | None = Field(None, validation_alias="ANTHROPIC_API_KEY")
 
+    # A PostgreSQL database to offer next to the files: postgresql://user:password@host:5432/db
+    # Everyone who can open the page can ask it questions.
+    postgres_url: SecretStr | None = None
+
     max_upload_mb: int = 200
     # "auto" follows the time zone and language of each visitor's browser.
     language: Literal["auto", "fa", "en"] = "auto"
